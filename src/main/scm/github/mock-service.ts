@@ -50,7 +50,8 @@ import type {
   SnapshotRequest,
 } from '../provider'
 import type { StackInputPr } from '../stacks'
-import { MOCK_GITHUB_LOGIN, prFixtures } from './fixtures'
+import { MOCK_GITHUB_LOGIN, prFixtures, type PrFixture } from './fixtures'
+import { largePrFixture } from './fixtures-large'
 import { genericSnapshotFixture, snapshotFixturesByRepo } from './fixtures-snapshot'
 import { asGithubRepo } from './repo'
 import { mapGithubMergeOptions, type GithubMergeNode } from './merge-options'
@@ -206,7 +207,11 @@ export class MockGithubService implements ScmDataSource {
   private nextCommentSeq = 1000
 
   constructor() {
-    for (const fixture of prFixtures) {
+    // `MINERVA_MOCK_LARGE_PR=1` adds one 80-file PR for performance work; off
+    // by default so the universe the e2e suite counts stays the same.
+    const fixtures: PrFixture[] =
+      process.env.MINERVA_MOCK_LARGE_PR === '1' ? [...prFixtures, largePrFixture()] : prFixtures
+    for (const fixture of fixtures) {
       const { detail } = fixture
       this.records.set(prKey(detail.repo, detail.number), {
         detail: { ...detail },

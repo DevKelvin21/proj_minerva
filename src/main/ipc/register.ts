@@ -12,6 +12,9 @@ type Handler<C extends IpcChannel> = (
 
 const registeredChannels = new Set<IpcChannel>()
 
+/** `MINERVA_PERF_IPC=1`: log each call's channel and duration (performance work, see docs/perf-2026-12.md). */
+const perfIpc = process.env.MINERVA_PERF_IPC === '1'
+
 /**
  * Envuelve `ipcMain.handle` con:
  * - validación de que el canal es uno declarado en el contrato IPC.
@@ -38,6 +41,7 @@ export function handle<C extends IpcChannel>(channel: C, handler: Handler<C>): v
     if (!payloadValidators[channel](payload)) {
       throw new Error('Invalid payload for channel "' + channel + '"')
     }
+    const started = perfIpc ? performance.now() : 0
     try {
       return await handler(payload as IpcRequest<C>, event)
     } catch (error) {
@@ -47,6 +51,10 @@ export function handle<C extends IpcChannel>(channel: C, handler: Handler<C>): v
       // diagnóstico locales, pero solo `message` viaja al renderer via IPC (el
       // stack interno de main no debe cruzar la frontera de seguridad).
       throw new Error(message, { cause: error })
+    } finally {
+      // Channel name and duration only, never the payload (it can carry PR content).
+      if (perfIpc)
+        console.log('[perf-ipc] ' + channel + ' ' + (performance.now() - started).toFixed(1) + 'ms')
     }
   })
 }
