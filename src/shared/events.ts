@@ -16,6 +16,7 @@ import type { ActivityState, NotificationSettings } from './activity'
 import type { AppLocale } from './locale'
 import type { AppearanceSettings } from './theme/appearance'
 import type { ChatEvent } from './chat'
+import type { ReviewPoint } from './review-points'
 import type {
   DidacticDiagram,
   DidacticSnippet,
@@ -48,7 +49,8 @@ interface DraftSectionCommon {
  * their `@@@END_SNIPPET` closed.
  */
 export type DraftDidacticSection =
-  | ({ kind: 'summary' } & DraftSectionCommon)
+  /** `points` holds the review points that already have text (the open one keeps growing). */
+  | ({ kind: 'summary'; points?: ReviewPoint[] } & DraftSectionCommon)
   /**
    * `cohorts` only holds layers whose `@@@LAYER` marker already arrived (a
    * layer appears as soon as it opens; its markdown keeps growing while the

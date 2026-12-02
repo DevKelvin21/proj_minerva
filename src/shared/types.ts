@@ -5,6 +5,7 @@
 import type { AnalysisActivityItem, DraftDidacticSection } from './events'
 import type { AiProviderCatalogEntry, AiProviderId } from './ai-providers'
 import type { AppLocale } from './locale'
+import type { ReviewPoint } from './review-points'
 import type {
   FileContentSide,
   PrStack,
@@ -597,7 +598,13 @@ export interface WalkthroughCohort {
 }
 
 export type DidacticSection =
-  | ({ kind: 'summary' } & DidacticSectionCommon)
+  /**
+   * `points`: the structured review points (`@@@POINT` markers, validated in
+   * `shared/review-points.ts`). Absent on analyses written before them and
+   * when the model wrote none; read them through `reviewPointsOf`, which
+   * falls back to the "What to review" bullets of the Markdown.
+   */
+  | ({ kind: 'summary'; points?: ReviewPoint[] } & DidacticSectionCommon)
   /**
    * Guided walkthrough (Change Stack): the PR reorganized from a flat file
    * list into cohorts of ordered layers, each anchored to line ranges of the

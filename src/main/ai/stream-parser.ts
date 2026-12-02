@@ -28,6 +28,13 @@
  *   content of the open block, not a close.
  * - `@@@SNIPPET label=... language=...` / `@@@END_SNIPPET` delimitan un
  *   snippet de una sección `endpoint` o `setup`; mismo criterio que el diagrama.
+ * - `@@@POINT kind=<check|note> [layer=<n>] [at="<path>[:<line>]"]` opens a
+ *   review point; its text is the following line(s) up to a blank line or the
+ *   next marker (text left on the marker line after the attributes counts
+ *   too). Points may come in any section (the prompt puts them at the end of
+ *   `summary`) and always land on the FIRST `summary` section (`points`),
+ *   validated by `shared/review-points.ts`. Inside a diagram or snippet the
+ *   line is content. A point shows in drafts as soon as it has text.
  *
  * Tolerancia (nunca lanza durante el streaming; solo `finalize()` puede
  * lanzar, y solo si NINGUNA sección sobrevive):
@@ -61,6 +68,13 @@ import {
   type RawWalkthroughLayer,
 } from './section-mapper'
 import { mt } from '../i18n'
+import {
+  MAX_REVIEW_POINTS,
+  MAX_REVIEW_POINT_CHARS,
+  mapReviewPoints,
+  parsePointAt,
+  type ReviewPoint,
+} from '../../shared/review-points'
 
 const KNOWN_KINDS = [
   'summary',
@@ -94,7 +108,24 @@ interface SectionAcc {
   layers: RawWalkthroughLayer[]
 }
 
-type Mode = 'idle' | 'section' | 'diagram' | 'snippet'
+type Mode = 'idle' | 'section' | 'diagram' | 'snippet' | 'point'
+
+/** A `@@@POINT` as received, before validation (`toPointRecord`, `mapReviewPoints`). */
+interface RawPoint {
+  kind: string
+  layer: string
+  at: string
+  text: string
+}
+
+/** Raw points kept at most (valid ones are capped again by `mapReviewPoints`). */
+const MAX_RAW_POINTS = MAX_REVIEW_POINTS * 2
+/** A point's text stops growing here (it is capped to `MAX_REVIEW_POINT_CHARS` anyway). */
+const MAX_RAW_POINT_TEXT = MAX_REVIEW_POINT_CHARS * 2
+
+function toPointRecord(raw: RawPoint): Record<string, unknown> {
+  return { kind: raw.kind, layer: raw.layer, text: raw.text, ...parsePointAt(raw.at) }
+}
 
 const SECTION_RE = /^@@@SECTION\s+kind=(\S+)\s*$/
 const LAYER_RE = /^@@@LAYER(?:\s+(.*))?$/
@@ -108,6 +139,7 @@ function formatOfMarker(word: string): DiagramFormat {
   return word === 'HTML' ? 'html' : 'mermaid'
 }
 const SNIPPET_START_RE = /^@@@SNIPPET(?:\s+(.*))?$/
+const POINT_RE = /^@@@POINT(?:\s+(.*))?$/
 const SNIPPET_END_RE = /^@@@END_SNIPPET\s*$/
 const ATTR_RE = /(\w+)=(?:"([^"]*)"|(\S+))/g
 
@@ -127,12 +159,17 @@ function validLayers(layers: readonly RawWalkthroughLayer[]): NonNullable<Return
     .filter((layer): layer is NonNullable<ReturnType<typeof mapLayer>> => layer !== null)
 }
 
-function toDraft(acc: SectionAcc, streaming: boolean): DraftDidacticSection | null {
+function toDraft(acc: SectionAcc, streaming: boolean, points: ReviewPoint[] = []): DraftDidacticSection | null {
   if (!isKnownKind(acc.kind)) return null
   const streamingFlag = streaming ? { streaming: true as const } : {}
 
   if (acc.kind === 'summary') {
-    return { kind: 'summary', markdown: acc.markdown, ...streamingFlag }
+    return {
+      kind: 'summary',
+      markdown: acc.markdown,
+      ...streamingFlag,
+      ...(points.length > 0 ? { points } : {}),
+    }
   }
   if (acc.kind === 'walkthrough') {
     return {
@@ -176,6 +213,8 @@ export class StreamSectionParser {
   private diagramFormat: DiagramFormat = 'html'
   private snippetBuf = ''
   private snippetMeta: { label: string; language: string } | null = null
+  private points: RawPoint[] = []
+  private openPoint: RawPoint | null = null
 
   /** Alimenta un delta de texto crudo del modelo. Puede cortar en cualquier punto, incluso a mitad de un marcador. */
   push(textDelta: string): void {
@@ -193,15 +232,31 @@ export class StreamSectionParser {
   /** Snapshot navegable en cualquier momento del streaming. Nunca lanza. */
   snapshot(): DraftDidacticSection[] {
     const drafts: DraftDidacticSection[] = []
+    const summary = this.summaryAcc()
+    const points = summary ? this.validPoints(true) : []
     for (const acc of this.closedSections) {
-      const draft = toDraft(acc, false)
+      const draft = toDraft(acc, false, acc === summary ? points : [])
       if (draft) drafts.push(draft)
     }
     if (this.current) {
-      const draft = toDraft(this.current, true)
+      const draft = toDraft(this.current, true, this.current === summary ? points : [])
       if (draft) drafts.push(draft)
     }
     return drafts
+  }
+
+  /** The section the review points belong to: the first `summary`, closed or open. */
+  private summaryAcc(): SectionAcc | undefined {
+    return (
+      this.closedSections.find((acc) => acc.kind === 'summary') ??
+      (this.current?.kind === 'summary' ? this.current : undefined)
+    )
+  }
+
+  /** Valid points so far; with `includeOpen`, also the one still receiving text. */
+  private validPoints(includeOpen: boolean): ReviewPoint[] {
+    const raw = includeOpen && this.openPoint ? [...this.points, this.openPoint] : this.points
+    return mapReviewPoints(raw.map(toPointRecord))
   }
 
   /**
@@ -221,6 +276,10 @@ export class StreamSectionParser {
     this.closeCurrentSection()
 
     const sections: DidacticSection[] = []
+    const summary = this.summaryAcc()
+    if (!summary && this.points.length > 0) {
+      log('[stream-parser] ' + this.points.length + ' review point(s) dropped (no summary section)')
+    }
 
     this.closedSections.forEach((acc, index) => {
       if (!isKnownKind(acc.kind)) {
@@ -234,6 +293,7 @@ export class StreamSectionParser {
         diagrams: acc.diagrams,
         snippets: acc.snippets,
         layers: acc.layers,
+        ...(acc === summary ? { points: this.points.map(toPointRecord) } : {}),
       })
       if (mapped) {
         sections.push(mapped)
@@ -251,6 +311,16 @@ export class StreamSectionParser {
 
   private processLine(line: string): void {
     const clean = line.endsWith('\r') ? line.slice(0, -1) : line
+
+    if (this.mode === 'point') {
+      if (clean.startsWith('@@@')) {
+        // Any marker ends the point, then is handled as usual below.
+        this.closePoint()
+      } else {
+        this.appendPointLine(clean)
+        return
+      }
+    }
 
     if (clean.startsWith('@@@')) {
       if (SECTION_RE.test(clean)) {
@@ -301,6 +371,16 @@ export class StreamSectionParser {
       }
       // A stray end marker outside a diagram is ignored.
       if (DIAGRAM_END_RE.test(clean)) return
+      const point = POINT_RE.exec(clean)
+      if (point) {
+        if (this.mode === 'snippet') {
+          this.appendContentLine(clean)
+        } else if (this.mode === 'section' && this.current) {
+          this.openPointFrom(point[1])
+        }
+        // Before any section: dropped like any orphan text.
+        return
+      }
       if (SNIPPET_START_RE.test(clean)) {
         if (this.current) {
           const attrs = parseAttrs(SNIPPET_START_RE.exec(clean)![1])
@@ -329,6 +409,34 @@ export class StreamSectionParser {
     }
 
     this.appendContentLine(clean)
+  }
+
+  /** Opens a review point from the attribute text of its marker (text left after them starts the point). */
+  private openPointFrom(rawAttrs: string | undefined): void {
+    const attrs = parseAttrs(rawAttrs)
+    const rest = (rawAttrs ?? '').replace(ATTR_RE, ' ').trim()
+    this.openPoint = { kind: attrs.kind ?? '', layer: attrs.layer ?? '', at: attrs.at ?? '', text: '' }
+    this.mode = 'point'
+    if (rest.length > 0) this.appendPointLine(rest)
+  }
+
+  /** A content line while a point is open: text, or a blank line that ends it once it has text. */
+  private appendPointLine(line: string): void {
+    const point = this.openPoint
+    if (!point) return
+    const text = line.trim()
+    if (text.length === 0) {
+      if (point.text.length > 0) this.closePoint()
+      return
+    }
+    if (point.text.length < MAX_RAW_POINT_TEXT) point.text += (point.text.length > 0 ? ' ' : '') + text
+  }
+
+  /** Files the open point (validation happens on read) and goes back to the section. */
+  private closePoint(): void {
+    if (this.openPoint && this.points.length < MAX_RAW_POINTS) this.points.push(this.openPoint)
+    this.openPoint = null
+    if (this.mode === 'point') this.mode = this.current ? 'section' : 'idle'
   }
 
   /** Closes the open diagram block and files it under the section, its last layer or `diagrams`. */
@@ -384,6 +492,7 @@ export class StreamSectionParser {
   }
 
   private closeCurrentSection(): void {
+    this.closePoint()
     if (this.current) {
       this.closedSections.push(this.current)
       this.current = null
@@ -421,6 +530,16 @@ function attrValue(value: string): string {
   return value.replace(/["\r\n]/g, ' ').trim()
 }
 
+/** A review point as its marker line plus its one-line text (inverse of `openPointFrom`). */
+function pointToText(point: ReviewPoint): string {
+  let marker = '@@@POINT kind=' + point.kind
+  if (point.layer !== undefined) marker += ' layer=' + point.layer
+  if (point.path !== undefined) {
+    marker += ' at="' + attrValue(point.path) + (point.line !== undefined ? ':' + point.line : '') + '"'
+  }
+  return marker + '\n' + point.text.replace(/[\r\n]+/g, ' ').trim() + '\n'
+}
+
 function diagramToText(diagram: DidacticDiagram): string {
   const word = DIAGRAM_MARKER[diagram.format]
   return '@@@' + word + '\n' + diagram.source.trimEnd() + '\n@@@END_' + word + '\n'
@@ -431,6 +550,10 @@ function sectionToText(section: DidacticSection): string {
   // en blanco, para que el round-trip devuelva '' y no '\n'.
   const intro = section.markdown.trimEnd()
   let out = '@@@SECTION kind=' + section.kind + '\n' + (intro.length > 0 ? intro + '\n' : '')
+
+  if (section.kind === 'summary') {
+    for (const point of section.points ?? []) out += pointToText(point)
+  }
 
   if (section.kind === 'walkthrough') {
     for (const cohort of section.cohorts) {

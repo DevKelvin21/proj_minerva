@@ -87,4 +87,29 @@ describe('normalizeStoredSection', () => {
     expect(normalizeStoredSection(section)).toEqual(section)
     expect(normalizeStoredSection({ kind: 'summary', markdown: 's' })).toEqual({ kind: 'summary', markdown: 's' })
   })
+
+  it('re-checks persisted review points, dropping bad ones and an empty list', () => {
+    expect(
+      normalizeStoredSection({
+        kind: 'summary',
+        markdown: 's',
+        points: [
+          { kind: 'check', text: 'ok', layer: 1, path: 'src/a.ts', line: 2 },
+          { kind: 'evil', text: 'x' },
+          { kind: 'note', text: 'bad path', path: '/etc/passwd' },
+        ],
+      }),
+    ).toEqual({
+      kind: 'summary',
+      markdown: 's',
+      points: [
+        { kind: 'check', text: 'ok', layer: 1, path: 'src/a.ts', line: 2 },
+        { kind: 'note', text: 'bad path' },
+      ],
+    })
+    expect(normalizeStoredSection({ kind: 'summary', markdown: 's', points: 'nope' })).toEqual({
+      kind: 'summary',
+      markdown: 's',
+    })
+  })
 })
