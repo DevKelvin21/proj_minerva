@@ -56,7 +56,7 @@ test('PR #482: resumen, endpoint con snippet y diagrama C4', async ({ window }, 
   await openInsightTab(window, 'Architecture')
   const architecture = htmlDiagrams(window).first()
   await expect(architecture).toBeVisible()
-  await expect(architecture.contentFrame().locator('.node.new', { hasText: 'CouponService' })).toBeVisible()
+  await expect(architecture.contentFrame().locator('.node.is-new', { hasText: 'CouponService' })).toBeVisible()
   await expect(architecture.contentFrame().getByText('delegates validation')).toBeVisible()
   // Sandboxed without scripts, behind its own no-network CSP.
   await expect(architecture).toHaveAttribute('sandbox', 'allow-same-origin')
