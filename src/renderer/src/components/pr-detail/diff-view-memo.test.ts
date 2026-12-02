@@ -13,38 +13,35 @@ const base = {
   number: 1,
   threads: [],
   reloadThreads: async () => [],
-  fileTreeToggle: undefined,
   layerFocus: undefined,
-  banner: null,
+  linesOnly: false,
 } as unknown as Props
 
 describe('sameDiffViewProps', () => {
-  it('skips a render when only fresh but equal toggle and focus objects arrive', () => {
+  it('skips a render when only a fresh but equal layer focus arrives', () => {
     const a = {
       ...base,
-      fileTreeToggle: { open: false, count: 3, onToggle: () => {} },
       layerFocus: { keys: new Set(['R:1']), first: { side: 'RIGHT', line: 1 }, token: 2 },
     } as Props
     const b = {
       ...base,
-      fileTreeToggle: { open: false, count: 3, onToggle: () => {} },
       layerFocus: { keys: new Set(['R:1']), first: { side: 'RIGHT', line: 1 }, token: 2 },
     } as Props
     expect(sameDiffViewProps(a, b)).toBe(true)
   })
 
-  it('renders when the drawer opens, the layer is picked again, or any other prop changes', () => {
-    const toggle = (open: boolean) => ({ open, count: 3, onToggle: () => {} })
-    expect(
-      sameDiffViewProps(
-        { ...base, fileTreeToggle: toggle(false) },
-        { ...base, fileTreeToggle: toggle(true) },
-      ),
-    ).toBe(false)
+  it('renders when the layer is picked again, the lines filter flips, or any other prop changes', () => {
     const focus = (token: number) => ({ keys: new Set<string>(), first: null, token })
     expect(
       sameDiffViewProps({ ...base, layerFocus: focus(1) }, { ...base, layerFocus: focus(2) }),
     ).toBe(false)
+    expect(
+      sameDiffViewProps(
+        { ...base, layerFocus: { keys: new Set(['R:1']), first: null, token: 1 } },
+        { ...base, layerFocus: { keys: new Set(['R:2']), first: null, token: 1 } },
+      ),
+    ).toBe(false)
+    expect(sameDiffViewProps(base, { ...base, linesOnly: true })).toBe(false)
     expect(sameDiffViewProps(base, { ...base, threads: [] })).toBe(false)
     expect(sameDiffViewProps(base, { ...base, wordWrap: true })).toBe(false)
     expect(sameDiffViewProps(base, { ...base })).toBe(true)

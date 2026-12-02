@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the Review control (`pr-detail/ReviewControl.tsx`): which
+ * Pure helpers for the review form (`pr-detail/ReviewPanel.tsx`): which
  * verdicts to offer, which one starts selected, whether the form can be sent,
  * and what a refused review means (by typed SCM code). Main re-validates
  * everything before writing (`main/scm/review.ts`); this only drives the form.

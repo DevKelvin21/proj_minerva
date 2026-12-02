@@ -1,4 +1,4 @@
-import { test, expect, setViewport, attachScreenshot } from './fixtures'
+import { test, expect, setViewport, attachScreenshot, showFiles } from './fixtures'
 import type { Page } from './fixtures'
 
 /**
@@ -29,17 +29,17 @@ const VIEWPORTS = [
 ]
 
 /**
- * Panel de diff: la `section` MÁS INTERNA que contiene los toggles de vista de
- * la toolbar (`.last()` — el `CenterPane` es otra `section` que también los
- * contiene por herencia y rompería el modo estricto de Playwright).
+ * Panel de diff: la `section` MÁS INTERNA que contiene el menú View del encabezado
+ * del archivo (`.last()` — el `ReviewPane` es otra `section` que también lo
+ * contiene y rompería el modo estricto de Playwright).
  */
-const diffPane = (page: Page) => page.locator('section:has([aria-label="Inline view"])').last()
+const diffPane = (page: Page) => page.locator('section:has([data-testid="diff-view-menu"])').last()
 
 test('el shell sobrevive a los tilings y al mínimo de 560: diff usable y sin desborde horizontal', async ({
   window,
 }, testInfo) => {
   await window.getByText('apply-coupon').first().click()
-  await window.getByText('Files').first().click()
+  await showFiles(window)
   await expect(window.getByText('@@').first()).toBeVisible()
 
   for (const viewport of VIEWPORTS) {
@@ -122,8 +122,8 @@ test('con la ventana angosta queda el rail y la lista de PRs se abre como drawer
   await window.getByText(prTitle).first().click()
   await expect(list).toHaveCount(0)
   await expect(rail).toBeVisible()
-  // The title bar now names the PR under review.
-  await expect(window.getByTestId('review-breadcrumb')).toContainText(prTitle)
+  // The review header now names the PR under review.
+  await expect(window.getByTestId('review-header')).toContainText(prTitle)
 })
 
 test('Settings: todo el contenido es alcanzable con la ventana tileada', async ({

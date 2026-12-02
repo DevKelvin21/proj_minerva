@@ -24,22 +24,24 @@ test('analysis panel: placeholder, streaming, done with route-titled endpoints, 
 
   await placeholder.getByRole('button', { name: 'Analyze PR' }).click()
   // While streaming the one regenerate button exists but is disabled; the
-  // cards arrive under the tabs.
+  // cards arrive in the Overview.
   const reanalyze = window.getByRole('button', { name: /Re-?analyze/i })
-  await expect(window.getByTestId('analysis-skeleton').or(window.getByTestId('insight-tabs'))).toBeVisible()
+  await expect(window.getByTestId('analysis-skeleton').or(window.getByTestId('overview-summary'))).toBeVisible()
   await attachScreenshot(window, testInfo, 'analysis-streaming')
   await expect(reanalyze).toBeEnabled({ timeout: 90_000 })
 
-  // Done: one status bar (model + one button), no notice rows.
+  // Done: one status bar (when, model, ONE regenerate button and the pop-out), no notice rows.
   const bar = window.getByTestId('analysis-status-bar')
   await expect(bar.getByTestId('analysis-model')).toHaveText(MODEL_NAME)
-  await expect(bar.getByRole('button')).toHaveCount(1)
+  await expect(bar.getByRole('button')).toHaveCount(2)
+  await expect(bar.getByRole('button', { name: 'Open in window' })).toBeVisible()
   await expect(window.getByTestId('analysis-stale-banner')).toHaveCount(0)
   await attachScreenshot(window, testInfo, 'analysis-done')
 
   // Endpoint cards are titled by their route, not "Endpoint".
   await openInsightTab(window, 'Endpoints')
   const endpointCard = window
+    .getByTestId('section-view')
     .locator('section')
     .filter({ has: window.locator('header', { hasText: 'POST /api/v1/carts/:id/apply-coupon' }) })
   await expect(endpointCard.first()).toBeVisible()

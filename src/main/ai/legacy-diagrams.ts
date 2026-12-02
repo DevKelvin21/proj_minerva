@@ -9,6 +9,7 @@
  */
 import type { DidacticDiagram } from '../../shared/types'
 import { mapDiagram } from './section-mapper'
+import { mapReviewPoints } from '../../shared/review-points'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -68,6 +69,12 @@ export function upgradeLegacySection(section: unknown): unknown {
  */
 function checkDiagrams(section: unknown): unknown {
   if (!isRecord(section)) return section
+  if (section.kind === 'summary' && 'points' in section) {
+    // Review points get the same treatment: re-validated, bad ones dropped.
+    const { points: raw, ...rest } = section
+    const points = mapReviewPoints(raw)
+    return points.length > 0 ? { ...rest, points } : rest
+  }
   if (section.kind === 'architecture' || section.kind === 'schema') {
     const diagram = mapDiagram(section.diagram)
     return diagram ? { ...section, diagram } : null
@@ -99,7 +106,7 @@ function checkDiagrams(section: unknown): unknown {
   return section
 }
 
-/** A persisted section upgraded from the Mermaid era and with its diagrams re-checked; `null` = drop it. */
+/** A persisted section upgraded from the Mermaid era, with its diagrams and review points re-checked; `null` = drop it. */
 export function normalizeStoredSection(section: unknown): unknown {
   return checkDiagrams(upgradeLegacySection(section))
 }

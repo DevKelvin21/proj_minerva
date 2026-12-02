@@ -3,11 +3,14 @@ import { Icon } from '../ui/Icon'
 import { icons } from '../ui/icons'
 import { useTranslation } from 'react-i18next'
 import { prKey } from '../../../../shared/scm'
-import type { PullRequestSummary } from '../../../../shared/types'
+import type { DiffFile, PullRequestSummary } from '../../../../shared/types'
 import { useAppStore } from '../../stores/app-store'
 import { useDashboard } from '../../hooks/use-dashboard'
 import { useHomeOpenPr } from '../../hooks/use-home-open-pr'
 import { usePullRequestFiles } from '../../hooks/use-pull-request-files'
+import { useWalkthrough } from '../../hooks/use-walkthrough'
+import { reviewColumnsAreDrawers, widthTier } from '../../lib/layout'
+import { flattenLayers, layerVerdictKey, resolveLayerFiles } from '../../lib/walkthrough'
 import {
   filterPaletteItems,
   stepIndex,
@@ -26,6 +29,7 @@ const GROUP_ICON: Record<PaletteGroup, React.JSX.Element> = {
   commands: <Icon icon={icons.commands} size="sm" />,
   pullRequests: <Icon icon={icons.pullRequest} size="sm" />,
   files: <Icon icon={icons.file} size="sm" />,
+  layers: <Icon icon={icons.walkthrough} size="sm" />,
 }
 
 /** Commands that always make sense, plus the review ones when a PR is on screen. */
@@ -33,7 +37,9 @@ function useCommandItems(): PaletteItem[] {
   const { t } = useTranslation()
   const mainView = useAppStore((s) => s.mainView)
   const hasPr = useAppStore((s) => s.selectedPr !== null)
-  const didacticOpen = useAppStore((s) => s.didacticPanelOpen)
+  const contextShown = useAppStore((s) =>
+    reviewColumnsAreDrawers(widthTier(window.innerWidth)) ? s.contextDrawerOpen : s.contextPanelOpen,
+  )
   return useMemo(() => {
     const store = useAppStore.getState
     const items: PaletteItem[] = [
@@ -70,43 +76,63 @@ function useCommandItems(): PaletteItem[] {
     if (hasPr && mainView === 'review') {
       items.push(
         {
-          id: 'cmd:walkthrough',
+          id: 'cmd:overview',
           group: 'commands',
-          label: t('layout.palette.command.walkthrough'),
-          keywords: t('layout.palette.command.walkthroughKeywords'),
-          run: () => store().openWalkthroughFocus(),
+          label: t('layout.palette.command.overview'),
+          keywords: t('layout.palette.command.overviewKeywords'),
+          run: () => store().setReviewView('overview'),
         },
         {
           id: 'cmd:conversation',
           group: 'commands',
           label: t('layout.palette.command.conversation'),
-          run: () => store().setCenterTab('conversation'),
+          keywords: t('layout.palette.command.conversationKeywords'),
+          run: () => store().setReviewView('conversation'),
         },
         {
           id: 'cmd:files',
           group: 'commands',
           label: t('layout.palette.command.files'),
-          run: () => store().setCenterTab('files'),
+          run: () => {
+            const state = store()
+            state.setNavMode('files')
+            state.setReviewView('file')
+          },
         },
         {
-          id: 'cmd:comments',
+          id: 'cmd:context',
           group: 'commands',
-          label: t('layout.palette.command.comments'),
-          run: () => store().setCenterTab('comments'),
-        },
-        {
-          id: 'cmd:didactic',
-          group: 'commands',
-          label: didacticOpen
-            ? t('layout.palette.command.hideDidactic')
-            : t('layout.palette.command.showDidactic'),
-          keywords: t('layout.palette.command.didacticKeywords'),
-          run: () => store().toggleDidacticPanel(),
+          label: contextShown
+            ? t('layout.palette.command.hideContext')
+            : t('layout.palette.command.showContext'),
+          keywords: t('layout.palette.command.contextKeywords'),
+          run: () => store().toggleContextPanel(),
         },
       )
     }
     return items
-  }, [t, mainView, hasPr, didacticOpen])
+  }, [t, mainView, hasPr, contextShown])
+}
+
+/** The walkthrough's layers of the PR under review: "3 · Coupon validation service". */
+function useLayerItems(pr: PullRequestSummary, files: readonly DiffFile[]): PaletteItem[] {
+  const { cohorts } = useWalkthrough(pr.repo, pr.number)
+  return useMemo(
+    () =>
+      flattenLayers(cohorts ?? []).map((entry) => ({
+        id: 'layer:' + layerVerdictKey(entry.ref),
+        group: 'layers' as const,
+        label: entry.index + 1 + ' · ' + entry.layer.title,
+        detail: [entry.cohortTitle, ...entry.layer.files.map((ref) => ref.path)]
+          .filter(Boolean)
+          .join(' · '),
+        run: () =>
+          useAppStore
+            .getState()
+            .openLayer(entry.ref, resolveLayerFiles(entry.layer, files).known[0]?.path ?? null),
+      })),
+    [cohorts, files],
+  )
 }
 
 function prItems(
@@ -124,8 +150,7 @@ function prItems(
 }
 
 /** Files of the PR under review (only fetched while the palette is open on a review). */
-function useFileItems(pr: PullRequestSummary): PaletteItem[] {
-  const { files } = usePullRequestFiles(pr.repo, pr.number)
+function useFileItems(files: readonly DiffFile[]): PaletteItem[] {
   return useMemo(
     () =>
       files.map((file) => {
@@ -135,11 +160,7 @@ function useFileItems(pr: PullRequestSummary): PaletteItem[] {
           group: 'files' as const,
           label: slash >= 0 ? file.path.slice(slash + 1) : file.path,
           detail: file.path,
-          run: () => {
-            const store = useAppStore.getState()
-            store.setCenterTab('files')
-            store.setSelectedFilePath(file.path)
-          },
+          run: () => useAppStore.getState().openFile(file.path),
         }
       }),
     [files],
@@ -159,15 +180,22 @@ export function CommandPalette(): React.JSX.Element {
   return reviewPr ? (
     <ReviewPalette key={prKey(reviewPr.repo, reviewPr.number)} pr={reviewPr} />
   ) : (
-    <PaletteDialog fileItems={[]} />
+    <PaletteDialog reviewItems={NO_REVIEW_ITEMS} />
   )
 }
 
 function ReviewPalette({ pr }: { pr: PullRequestSummary }): React.JSX.Element {
-  return <PaletteDialog fileItems={useFileItems(pr)} />
+  const { files } = usePullRequestFiles(pr.repo, pr.number)
+  const layerItems = useLayerItems(pr, files)
+  const fileItems = useFileItems(files)
+  const reviewItems = useMemo(() => [...layerItems, ...fileItems], [layerItems, fileItems])
+  return <PaletteDialog reviewItems={reviewItems} />
 }
 
-function PaletteDialog({ fileItems }: { fileItems: PaletteItem[] }): React.JSX.Element {
+/** No layers or files outside a review. */
+const NO_REVIEW_ITEMS: PaletteItem[] = []
+
+function PaletteDialog({ reviewItems }: { reviewItems: PaletteItem[] }): React.JSX.Element {
   const { t } = useTranslation()
   const close = useAppStore((s) => s.closeCommandPalette)
   const commandItems = useCommandItems()
@@ -181,10 +209,10 @@ function PaletteDialog({ fileItems }: { fileItems: PaletteItem[] }): React.JSX.E
   const items = useMemo(
     () =>
       filterPaletteItems(
-        [...commandItems, ...prItems(pullRequests ?? [], open), ...fileItems],
+        [...commandItems, ...prItems(pullRequests ?? [], open), ...reviewItems],
         query,
       ),
-    [commandItems, pullRequests, open, fileItems, query],
+    [commandItems, pullRequests, open, reviewItems, query],
   )
   const activeIndex = Math.min(active, Math.max(items.length - 1, 0))
   const activeItem = items[activeIndex]

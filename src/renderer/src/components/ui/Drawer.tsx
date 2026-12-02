@@ -22,8 +22,8 @@ interface DrawerProps {
 }
 
 /**
- * Narrow-tier overlay panel (the PR list, the Files tab's file column, the
- * AI panel): the same modal behaviour as `Dialog` (focus in and trapped, Esc
+ * Narrow-tier overlay panel (the PR list, the review navigator, the context
+ * panel): the same modal behaviour as `Dialog` (focus in and trapped, Esc
  * and the scrim close it, focus back to the opener), docked to one edge of
  * its positioned container rather than the whole window, so the title bar
  * stays reachable.

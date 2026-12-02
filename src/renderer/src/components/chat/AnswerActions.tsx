@@ -6,7 +6,6 @@ import type { ChatContextItem } from '../../../../shared/chat'
 import { answerDraft } from '../../lib/chat-draft'
 import type { TFunction } from 'i18next'
 import { contextItemAuthor, contextItemLocation, diffSide } from '../../lib/chat-context'
-import { widthTier } from '../../lib/layout'
 import { useAppStore } from '../../stores/app-store'
 import { Button } from '../ui/Button'
 import { IconButton } from '../ui/IconButton'
@@ -64,9 +63,9 @@ function targetsOf(context: readonly ChatContextItem[], text: string, t: TFuncti
 /**
  * Under a finished answer: copy it, or turn it into a draft where the
  * question pointed. A line of the question offers "Use as comment" (that
- * line's comment composer opens in the Files tab with the answer); a thread
+ * line's comment composer opens in the file view with the answer); a thread
  * offers "Use as reply" (its reply box gets the answer, after anything
- * typed: in the Files tab, or the Conversation tab for a general comment). Several targets = a menu (`ui/Menu`). The text always goes through
+ * typed: in the file view, or the Conversation for a general comment). Several targets = a menu (`ui/Menu`). The text always goes through
  * `answerDraft` (no image or loading HTML survives) and nothing is posted.
  */
 export function AnswerActions({ text, context }: AnswerActionsProps): React.JSX.Element {
@@ -76,9 +75,9 @@ export function AnswerActions({ text, context }: AnswerActionsProps): React.JSX.
 
   function run(target: Target): void {
     target.run()
-    // The panel is an overlay on the narrowest tier: get it out of the way of the draft.
+    // On the narrow tiers the panel is a drawer over the center: get it out of the way of the draft.
     const app = useAppStore.getState()
-    if (widthTier(window.innerWidth) === 'sm' && app.didacticPanelOpen) app.toggleDidacticPanel()
+    app.closeContextDrawer()
   }
 
   async function copy(): Promise<void> {

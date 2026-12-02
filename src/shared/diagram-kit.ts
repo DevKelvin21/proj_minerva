@@ -13,6 +13,15 @@
  *
  * Plain CSS in a quoted string (no backticks, gotcha 3), no `url()`: the
  * iframe's CSP blocks every fetch anyway.
+ *
+ * Change states and views: a part (node, group, edge, legend tag, SVG `<g>`)
+ * carries one of `is-new` / `is-changed` / `is-same` / `is-removed`, and
+ * may be tagged `data-when="before"` or `data-when="after"` when it only
+ * exists on one side of the PR. The parent (`HtmlDiagram.tsx`) switches the
+ * view by setting `data-view` on the frame's root (`DIAGRAM_VIEWS`); the
+ * rules below then hide what does not exist in that view. Clickable parts
+ * (`data-part`, `data-layer`) get their hover/focus/selected look only once
+ * the parent sets `data-interactive` on the root: the frame runs no script.
  */
 
 /** Short names the model may use in its own `<style>` or `style=""`. */
@@ -42,6 +51,21 @@ export const DIAGRAM_KIT_VARIABLES = [
   '--radius',
 ] as const
 
+/** The views of a diagram with change states (`data-view` on the frame's root). */
+export const DIAGRAM_VIEWS = ['changes', 'before', 'after'] as const
+export type DiagramView = (typeof DIAGRAM_VIEWS)[number]
+
+/** State classes of a part, without the `is-` prefix. */
+export const DIAGRAM_PART_STATES = ['new', 'changed', 'same', 'removed'] as const
+export type DiagramPartState = (typeof DIAGRAM_PART_STATES)[number]
+
+/**
+ * Text of the state tags the kit draws (`::before` of a stated node, empty
+ * legend tags). The kit defaults to English; the document overrides them with
+ * the UI language (`buildDiagramDocument`).
+ */
+export type DiagramStateLabels = Record<DiagramPartState, string>
+
 /** Classes of the kit, as the prompt lists them. */
 export const DIAGRAM_KIT_CLASSES = [
   'diagram',
@@ -54,6 +78,10 @@ export const DIAGRAM_KIT_CLASSES = [
   'new',
   'changed',
   'removed',
+  'is-new',
+  'is-changed',
+  'is-same',
+  'is-removed',
   'focus',
   'external',
   'group',
@@ -112,6 +140,10 @@ export const DIAGRAM_KIT_CSS =
   "  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;" +
   "  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;" +
   '  --radius: 8px;' +
+  '  --state-label-new: "NEW";' +
+  '  --state-label-changed: "CHANGED";' +
+  '  --state-label-same: "UNCHANGED";' +
+  '  --state-label-removed: "REMOVED";' +
   '}' +
   ":root[data-appearance='light'] { --appearance-contrast-target: black; color-scheme: light; }" +
   ":root[data-appearance='dark'] { --appearance-contrast-target: white; color-scheme: dark; }" +
@@ -187,6 +219,48 @@ export const DIAGRAM_KIT_CSS =
   'ol.steps > li.removed { border-left-color: var(--danger); }' +
   'ol.steps .actor { font-weight: 600; }' +
   'ol.steps .msg { color: var(--muted); font-family: var(--font-mono); font-size: 11px; }' +
+  // Change states of a part: a colored left edge plus a small state tag.
+  // `--state`/`--state-soft`/`--state-label` are set per state, then used by
+  // each element type.
+  '.is-new { --state: var(--success); --state-soft: var(--success-soft); --state-label: var(--state-label-new); }' +
+  '.is-changed { --state: var(--info); --state-soft: var(--info-soft); --state-label: var(--state-label-changed); }' +
+  '.is-same { --state: var(--border); --state-soft: var(--raised); --state-label: var(--state-label-same); }' +
+  '.is-removed { --state: var(--danger); --state-soft: var(--danger-soft); --state-label: var(--state-label-removed); }' +
+  '.node:is(.is-new, .is-changed, .is-same, .is-removed) { border-color: var(--state); background: var(--state-soft); box-shadow: inset 3px 0 0 var(--state); }' +
+  '.node.is-removed { border-style: dashed; }' +
+  '.node.is-removed .name { text-decoration: line-through; }' +
+  '.node:is(.is-new, .is-changed, .is-same, .is-removed)::before { content: var(--state-label); display: block; width: fit-content; margin: 0 auto 4px; padding: 0 6px; border: 1px solid var(--state); border-radius: 999px; color: var(--state); font-size: 9px; font-weight: 700; letter-spacing: 0.04em; line-height: 14px; }' +
+  '.node.is-same::before { color: var(--muted); }' +
+  '.group:is(.is-new, .is-changed, .is-removed) { border-color: var(--state); }' +
+  '.group:is(.is-new, .is-changed, .is-same, .is-removed) > .label::after { content: var(--state-label); margin-left: 6px; padding: 0 5px; border: 1px solid var(--state); border-radius: 999px; color: var(--state); font-size: 9px; letter-spacing: 0.04em; }' +
+  '.group.is-same > .label::after { color: var(--muted); }' +
+  '.edge:is(.is-new, .is-changed, .is-removed) { color: var(--state); }' +
+  '.edge.is-removed { text-decoration: line-through; }' +
+  // Legend helper: `<span class="tag is-new"></span>` (empty = the kit writes the label).
+  '.tag:is(.is-new, .is-changed, .is-same, .is-removed) { border-color: var(--state); color: var(--state); }' +
+  '.tag.is-same { color: var(--muted); }' +
+  '.tag:is(.is-new, .is-changed, .is-same, .is-removed)::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 2px; background: var(--state); vertical-align: 0; }' +
+  '.tag:is(.is-new, .is-changed, .is-same, .is-removed):empty::after { content: var(--state-label); }' +
+  // SVG parts: the state colors the shape (`.s-node`) inside a stated `<g>`.
+  ':is(.is-new, .is-changed, .is-same, .is-removed) > .s-node, .s-node:is(.is-new, .is-changed, .is-same, .is-removed) { fill: var(--state-soft); stroke: var(--state); }' +
+  '.is-removed > .s-node, .s-node.is-removed { stroke-dasharray: 4 3; }' +
+  // Views (`data-view` on the root, set by the parent). Before: the PR's
+  // additions do not exist yet and nothing is "removed" yet. After: what the
+  // PR removes is gone.
+  ":root[data-view='before'] :is([data-when='after'], .is-new) { display: none !important; }" +
+  ":root[data-view='after'] :is([data-when='before'], .is-removed) { display: none !important; }" +
+  ":root[data-view='before'] .is-removed { --state: var(--border); --state-soft: var(--raised); border-style: solid; text-decoration: none; }" +
+  ":root[data-view='before'] .is-removed .name { text-decoration: none; }" +
+  ":root[data-view='before'] .edge.is-removed { color: var(--muted); }" +
+  ":root[data-view='before'] .node.is-removed::before { display: none; }" +
+  ":root[data-view='before'] .tag.is-removed { display: none !important; }" +
+  ":root[data-view='before'] .is-removed > .s-node { stroke-dasharray: none; }" +
+  // Clickable parts (`data-part`), only once the parent made them interactive.
+  ':root[data-interactive] [data-part] { cursor: pointer; }' +
+  ':root[data-interactive] [data-part]:hover { outline: 1px solid color-mix(in oklab, var(--accent) 60%, transparent); outline-offset: 2px; }' +
+  ':root[data-interactive] [data-part]:focus { outline: none; }' +
+  ':root[data-interactive] [data-part]:focus-visible, :root[data-interactive] [data-part][data-selected] { outline: 2px solid var(--accent); outline-offset: 2px; }' +
+  ':root[data-interactive] g[data-part][data-selected] > .s-node, :root[data-interactive] g[data-part]:focus-visible > .s-node { stroke: var(--accent); stroke-width: 2; }' +
   // Notes and code
   '.note { padding: 6px 10px; border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--accent-soft); font-size: 12px; }' +
   '.mono, code { font-family: var(--font-mono); font-size: 0.92em; }' +

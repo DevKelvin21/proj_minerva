@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
-  clampDidacticWidth,
+  clampContextWidth,
+  clampNavigatorWidth,
   clampSidebarWidth,
   dockedSidebarWidth,
   DRAWER_WIDTH,
   drawerWidth,
+  reviewColumnsAreDrawers,
   SIDEBAR_MIN_WIDTH,
   SIDEBAR_RAIL_WIDTH,
   sidebarFootprint,
@@ -41,21 +43,37 @@ describe('docked sidebar width', () => {
   })
 })
 
-describe('clampDidacticWidth', () => {
-  it("leaves the center its minimum next to the sidebar's real width", () => {
-    // 1600 - 280 (default sidebar) - 420 (center) = 900, under 60% of the window.
-    expect(clampDidacticWidth(2000, 1600)).toBe(900)
-    expect(clampDidacticWidth(2000, 1600, 480)).toBe(700)
-    expect(clampDidacticWidth(2000, 1600, SIDEBAR_RAIL_WIDTH)).toBe(960)
+describe('review columns', () => {
+  it('dock on xl/lg and become drawers on md/sm', () => {
+    expect(reviewColumnsAreDrawers('xl')).toBe(false)
+    expect(reviewColumnsAreDrawers('lg')).toBe(false)
+    expect(reviewColumnsAreDrawers('md')).toBe(true)
+    expect(reviewColumnsAreDrawers('sm')).toBe(true)
+  })
+})
+
+describe('clampContextWidth', () => {
+  it('leaves the center its minimum next to everything docked on the left', () => {
+    // 1600 * 40% = 640 beats 1600 - 296 (rail + navigator) - 420 = 884.
+    expect(clampContextWidth(2000, 1600, SIDEBAR_RAIL_WIDTH + 240)).toBe(640)
+    // A wide sidebar and navigator: 1600 - 480 - 360 - 420 = 340.
+    expect(clampContextWidth(2000, 1600, 480 + 360)).toBe(340)
+    expect(clampContextWidth(300, 1600, SIDEBAR_RAIL_WIDTH + 240)).toBe(300)
   })
 
-  it('next to the rail on the drawer tiers, keeps the tier fraction or the 300px floor', () => {
-    // 960x540 (quarter of 1080p, md): 45% = 432 is under 960 - 56 - 420 = 484.
-    expect(clampDidacticWidth(2000, 960, sidebarFootprint(null, false, 960))).toBe(432)
-    // 800 (md): 800 - 56 - 420 = 324 beats 45% = 360.
-    expect(clampDidacticWidth(2000, 800, sidebarFootprint(null, false, 800))).toBe(324)
-    // The 560px window minimum (sm): never under the panel's 300px floor.
-    expect(clampDidacticWidth(2000, 560, sidebarFootprint(null, false, 560))).toBe(300)
+  it('keeps the tier fraction and never goes under the 260px floor', () => {
+    // 1100 (lg): 32% = 352 beats 1100 - 296 - 420 = 384.
+    expect(clampContextWidth(2000, 1100, SIDEBAR_RAIL_WIDTH + 240)).toBe(352)
+    expect(clampContextWidth(100, 1100, SIDEBAR_RAIL_WIDTH + 240)).toBe(260)
+    expect(clampContextWidth(2000, 900, sidebarFootprint(null, false, 900) + 600)).toBe(260)
+  })
+})
+
+describe('clampNavigatorWidth', () => {
+  it('keeps a dragged navigator between 200 and 360px', () => {
+    expect(clampNavigatorWidth(100)).toBe(200)
+    expect(clampNavigatorWidth(250.4)).toBe(250)
+    expect(clampNavigatorWidth(900)).toBe(360)
   })
 })
 
@@ -65,11 +83,11 @@ describe('drawerWidth', () => {
   })
 
   it('never covers more than 85% of its container', () => {
-    expect(drawerWidth(DRAWER_WIDTH.didactic, 400)).toBe(340)
-    expect(drawerWidth(DRAWER_WIDTH.files, 280)).toBe(238)
+    expect(drawerWidth(DRAWER_WIDTH.context, 400)).toBe(340)
+    expect(drawerWidth(DRAWER_WIDTH.navigator, 280)).toBe(238)
   })
 
   it('uses the preferred width before the container is measured', () => {
-    expect(drawerWidth(DRAWER_WIDTH.files, null)).toBe(260)
+    expect(drawerWidth(DRAWER_WIDTH.navigator, null)).toBe(280)
   })
 })

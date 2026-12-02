@@ -1,8 +1,8 @@
 /** Sections of the command palette. */
-export type PaletteGroup = 'commands' | 'pullRequests' | 'files'
+export type PaletteGroup = 'commands' | 'pullRequests' | 'layers' | 'files'
 
 /** Listing order: jumping somewhere is the palette's main job, commands come last. */
-export const PALETTE_GROUPS: readonly PaletteGroup[] = ['pullRequests', 'files', 'commands']
+export const PALETTE_GROUPS: readonly PaletteGroup[] = ['pullRequests', 'layers', 'files', 'commands']
 
 export interface PaletteItem {
   /** Unique across the whole palette (the option's DOM id derives from it). */
@@ -22,6 +22,7 @@ export interface PaletteItem {
 export const PALETTE_GROUP_LIMIT: Record<PaletteGroup, number> = {
   commands: 8,
   pullRequests: 8,
+  layers: 8,
   files: 8,
 }
 

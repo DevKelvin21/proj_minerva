@@ -27,7 +27,7 @@ const PR_479 = {
   number: 479,
 }
 
-test('desacoplar: cierra el panel, muestra cache sin click, visor y reutilización', async ({
+test('desacoplar: muestra cache sin click, visor y reutilización', async ({
   minerva,
   window,
 }, testInfo) => {
@@ -44,11 +44,9 @@ test('desacoplar: cierra el panel, muestra cache sin click, visor y reutilizaci�
   await detached.waitForLoadState('domcontentloaded')
   expect(detached.url()).toContain(didacticPath(PR_482))
 
-  // El panel acoplado se CIERRA tras desacoplar (T22), sin dejar franja: el
-  // toggle del title bar queda apagado.
-  const panelToggle = window.locator('header button[aria-label="AI panel"]')
-  await expect(panelToggle).toHaveAttribute('aria-pressed', 'false')
-  await expect(window.locator('button[aria-label="Close AI panel"]')).toHaveCount(0)
+  // The main window keeps its review: the Overview stays in the center (the
+  // analysis no longer lives in a side panel that would show it twice).
+  await expect(window.getByTestId('review-center')).toHaveAttribute('data-view', 'overview')
 
   // La ventana muestra el análisis desde cache SIN pulsar nada.
   await expect(detached.getByText(/Summary|Endpoint/).first()).toBeVisible()
@@ -110,9 +108,8 @@ test('desacoplar: cierra el panel, muestra cache sin click, visor y reutilizaci�
   const didacticWindows = minerva.context.pages().filter((p) => p.url().includes('#didactic'))
   expect(didacticWindows.length, 'una sola ventana didáctica (reutilizada)').toBe(1)
 
-  // Reabrir el panel acoplado con cache poblado muestra el análisis directo,
-  // SIN pulsar "Analizar PR".
-  await panelToggle.click()
+  // The main window's Overview shows the cached analysis directly, without
+  // pressing "Analyze PR".
   await expect(window.getByRole('button', { name: /Re-?analyze/i })).toBeVisible()
   await expect(window.getByText('Looking for an existing analysis')).toHaveCount(0)
 })

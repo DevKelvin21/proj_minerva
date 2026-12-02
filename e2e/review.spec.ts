@@ -6,6 +6,9 @@ import {
   mainWindow,
   setViewport,
   attachScreenshot,
+  openPrDetails,
+  openSubmitReview,
+  showReviewView,
 } from './fixtures'
 import type { Page } from './fixtures'
 
@@ -32,11 +35,11 @@ const AZ_REVIEWER = 'Checkout v2: submit button'
 async function openPr(page: Page, title: string): Promise<void> {
   await aside(page).getByText(title).first().click()
   await expect(page.getByRole('heading', { name: title }).first()).toBeAttached()
-  await expect(page.getByTestId('review-trigger')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByTestId('submit-review')).toBeVisible({ timeout: 20_000 })
 }
 
 async function openReview(page: Page): Promise<void> {
-  await page.getByTestId('review-trigger').click()
+  await openSubmitReview(page)
   await expect(popover(page)).toBeVisible()
 }
 
@@ -56,12 +59,12 @@ async function withConfirm(
 // eslint-disable-next-line no-empty-pattern
 test('GitHub: approve #479 with a summary; the bar, the reviewers and the conversation show it', async ({}, testInfo) => {
   await withConfirm('accept', testInfo.outputPath('user-data'), async (window) => {
-    // Wide enough for the labeled Review button (bar content >= 940 px).
+    // A wide window: the header keeps every label.
     await setViewport(window, 1800, 1000)
     await openPr(window, GH_REVIEWER)
-    const trigger = window.getByTestId('review-trigger')
+    const trigger = window.getByTestId('submit-review')
     await expect(trigger).toHaveAttribute('data-vote', 'none')
-    await expect(trigger).toHaveText('Review')
+    await expect(trigger).toHaveText(/Submit review/)
     await openReview(window)
     const panel = popover(window)
     await expect(panel).toContainText('Review PR #479')
@@ -76,18 +79,19 @@ test('GitHub: approve #479 with a summary; the bar, the reviewers and the conver
     await panel.getByTestId('review-submit').click()
     await expect(popover(window)).toHaveCount(0)
     await expect(trigger).toHaveAttribute('data-vote', 'approved')
-    await expect(trigger).toHaveText('Approved')
+    await expect(trigger).toHaveAttribute('title', 'Submit review (your vote: Approved)')
     await attachScreenshot(window, testInfo, 'github-approved')
 
-    // The reviewer chip in Details carries the new vote.
-    await window.getByTestId('pr-details').locator('summary').click()
+    // The reviewer chip in the Overview's Details carries the new vote.
+    await openPrDetails(window)
     const me = window.getByRole('list', { name: 'Reviewers' }).locator('li', { hasText: 'mgarcia' })
     await expect(me).toHaveAttribute('data-vote', 'approved')
-    await window.getByTestId('pr-details').locator('summary').click()
 
     // The summary is a PR comment now.
-    await window.getByRole('tab', { name: /Conversation/ }).click()
-    await expect(window.getByText('Migration looks safe. Nice tests.')).toBeVisible()
+    await showReviewView(window, 'conversation')
+    await expect(
+      window.getByTestId('conversation-view').getByText('Migration looks safe. Nice tests.'),
+    ).toBeVisible()
 
     // Reopened, the form says what you already voted.
     await openReview(window)
@@ -109,7 +113,7 @@ test('GitHub (declined): nothing is submitted, the draft stays', async ({}, test
     await expect(panel.getByTestId('review-submit')).toBeEnabled()
     await expect(panel.getByTestId('review-summary')).toHaveValue('Please add a down migration.')
     await expect(panel.getByRole('alert')).toHaveCount(0)
-    await expect(window.getByTestId('review-trigger')).toHaveAttribute('data-vote', 'none')
+    await expect(window.getByTestId('submit-review')).toHaveAttribute('data-vote', 'none')
   })
 })
 
@@ -133,8 +137,10 @@ test('GitHub: your own PR offers only a comment, posted without a dialog', async
   await panel.getByTestId('review-summary').fill('Ready for another look.')
   await window.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter')
   await expect(popover(window)).toHaveCount(0)
-  await window.getByRole('tab', { name: /Conversation/ }).click()
-  await expect(window.getByText('Ready for another look.')).toBeVisible()
+  await showReviewView(window, 'conversation')
+  await expect(
+    window.getByTestId('conversation-view').getByText('Ready for another look.'),
+  ).toBeVisible()
 })
 
 // eslint-disable-next-line no-empty-pattern
@@ -158,9 +164,9 @@ test('Azure DevOps: five verdicts; "Wait for author" without a summary', async (
     await expect(panel.getByTestId('review-submit')).toBeEnabled()
     await attachScreenshot(window, testInfo, 'azure-review-popover')
     await panel.getByTestId('review-submit').click()
-    const trigger = window.getByTestId('review-trigger')
+    const trigger = window.getByTestId('submit-review')
     await expect(trigger).toHaveAttribute('data-vote', 'changes_requested')
-    await expect(trigger).toHaveText('Waiting for author')
+    await expect(trigger).toHaveAttribute('title', 'Submit review (your vote: Waiting for author)')
     await attachScreenshot(window, testInfo, 'azure-waiting-for-author')
   })
 })
@@ -178,11 +184,6 @@ test('tiled sizes: the Review control stays reachable and its popover fits', asy
     await window.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     )
-    const aiDrawer = window.getByRole('dialog', { name: /^(AI|IA)$/ })
-    if (await aiDrawer.isVisible()) {
-      await window.keyboard.press('Escape')
-      await expect(aiDrawer).toHaveCount(0)
-    }
     await openReview(window)
     const box = await popover(window).boundingBox()
     expect(box).not.toBeNull()

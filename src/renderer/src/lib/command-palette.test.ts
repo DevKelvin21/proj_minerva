@@ -12,6 +12,7 @@ const ITEMS: PaletteItem[] = [
   item('cmd-home', 'commands', 'Go to Home'),
   item('pr-2', 'pullRequests', 'Checkout v2: submit endpoint', { detail: 'orders-api · feat/submit', keywords: '#103 103' }),
   item('file-1', 'files', 'total.ts', { detail: 'src/cart/total.ts' }),
+  item('layer-1', 'layers', '1 · Totals service', { detail: 'Cart · src/cart/total.ts' }),
   item('pr-3', 'pullRequests', 'Refund ledger', { detail: 'orders-api · cart-refunds', keywords: '#105 105' }),
 ]
 
@@ -21,6 +22,7 @@ describe('filterPaletteItems', () => {
       'pr-1',
       'pr-2',
       'pr-3',
+      'layer-1',
       'file-1',
       'cmd-home',
     ])
@@ -36,11 +38,16 @@ describe('filterPaletteItems', () => {
 
   it('puts label matches before detail-only matches, keeping input order otherwise', () => {
     // "cart" is in pr-1's label, but only in pr-3's branch and file-1's path.
-    expect(filterPaletteItems(ITEMS, 'cart').map((i) => i.id)).toEqual(['pr-1', 'pr-3', 'file-1'])
+    expect(filterPaletteItems(ITEMS, 'cart').map((i) => i.id)).toEqual([
+      'pr-1',
+      'pr-3',
+      'layer-1',
+      'file-1',
+    ])
   })
 
   it('caps each group', () => {
-    const limits = { commands: 8, pullRequests: 2, files: 8 }
+    const limits = { commands: 8, pullRequests: 2, layers: 8, files: 8 }
     expect(filterPaletteItems(ITEMS, '', limits).filter((i) => i.group === 'pullRequests')).toHaveLength(2)
   })
 

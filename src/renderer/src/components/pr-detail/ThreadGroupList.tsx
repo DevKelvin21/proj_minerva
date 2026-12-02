@@ -21,8 +21,8 @@ interface ThreadGroupListProps {
 
 /**
  * Threads grouped by file ("General" first), each line thread with the code
- * it points at and a `path:line` link to that line in the Files tab. Shared
- * by the Conversation and Comments tabs so both read the same way.
+ * it points at and a `path:line` link to that line in the file view. Used
+ * by the Conversation (the one place for threads).
  */
 export function ThreadGroupList({
   groups,

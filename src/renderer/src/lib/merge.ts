@@ -19,6 +19,28 @@ export function initialStrategy(options: MergeOptions): MergeStrategy | null {
   return allowed[0] ?? null
 }
 
+/** What a merge or an auto-merge is asked with. */
+export interface MergeChoice {
+  strategy: MergeStrategy
+  deleteSourceBranch: boolean
+  transitionWorkItems: boolean
+}
+
+/** The options the Merge panel starts on: the auto-complete's options, else the repository defaults. */
+export function defaultMergeChoice(options: MergeOptions): MergeChoice | null {
+  const strategy = initialStrategy(options)
+  if (!strategy) return null
+  return {
+    strategy,
+    deleteSourceBranch:
+      options.deleteSourceBranch === 'option' && (options.current?.deleteSourceBranch ?? false),
+    transitionWorkItems:
+      options.workItems !== null && options.workItems > 0
+        ? (options.current?.transitionWorkItems ?? true)
+        : false,
+  }
+}
+
 /**
  * Our explanation of a failed merge, by typed SCM code; the component
  * translates it (`prDetail.merge.failures.<reason>`).

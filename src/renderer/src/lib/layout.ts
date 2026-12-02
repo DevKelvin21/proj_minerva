@@ -1,8 +1,8 @@
 /**
  * Reglas de layout responsivo (F16) en UN solo lugar: cortes de tier, anchos
- * de la sidebar y clamp del panel didáctico. Vive en `lib/` (no en el hook ni
+ * de la sidebar y clamp de las columnas del review. Vive en `lib/` (no en el hook ni
  * en el store) porque lo consumen los tres: `use-layout-tier.ts` para
- * clasificar, `app-store.ts` al arrastrar el panel y `DidacticPanel` al
+ * clasificar, `app-store.ts` al arrastrar el panel y `ContextPanel` al
  * pintarlo — si el clamp del arrastre y el del render no fueran la MISMA
  * función, el panel "saltaría" al soltar.
  *
@@ -35,21 +35,25 @@ const SIDEBAR_MAX_FRACTION = 0.32
 export const SIDEBAR_RAIL_WIDTH = 56
 
 /**
- * Ancho mínimo que se le respeta al panel CENTRAL al clampear el didáctico: por
+ * Ancho mínimo que se le respeta al panel CENTRAL al clampear el panel de contexto: por
  * debajo de esto el diff vuelve a ser la astilla de 40px que motivó F16.
  */
 const MIN_CENTER_WIDTH = 420
 
-/** Fracción máxima del viewport que puede ocupar el didáctico acoplado, por tier. */
-const DIDACTIC_MAX_FRACTION: Record<WidthTier, number> = { xl: 0.6, lg: 0.4, md: 0.45, sm: 0.6 }
+/** Most of the viewport the docked context panel may take, per tier. */
+const CONTEXT_MAX_FRACTION: Record<WidthTier, number> = { xl: 0.4, lg: 0.32, md: 0.45, sm: 0.6 }
 
-export const DIDACTIC_PANEL_DEFAULT_WIDTH = 380
-export const DIDACTIC_PANEL_MIN_WIDTH = 300
+/** Right-hand context panel of the review (Activity / This layer / Ask AI). */
+export const CONTEXT_PANEL_DEFAULT_WIDTH = 300
+export const CONTEXT_PANEL_MIN_WIDTH = 260
+
+/** Left navigator of the review (Layers | Files): default and drag limits. */
+export const NAVIGATOR_DEFAULT_WIDTH = 240
+export const NAVIGATOR_MIN_WIDTH = 200
+export const NAVIGATOR_MAX_WIDTH = 360
 
 /** Por debajo de este ancho REAL de panel, el split diff deja de ser legible (2x280). */
 export const SPLIT_DIFF_MIN_WIDTH = 560
-/** Por debajo de este ancho REAL, el árbol de archivos deja de ser columna y pasa a drawer. */
-export const FILE_TREE_COLUMN_MIN_WIDTH = 640
 
 export function widthTier(width: number): WidthTier {
   if (width >= WIDTH_BREAKPOINTS.xl) return 'xl'
@@ -70,23 +74,37 @@ export function sidebarIsDrawer(tier: WidthTier): boolean {
 }
 
 /**
- * Ancho efectivo del panel didáctico acoplado: el preferido del usuario,
- * clampeado contra el viewport ACTUAL. El máximo es el menor entre la fracción
- * del tier y "lo que sobra dejándole `MIN_CENTER_WIDTH` al centro" — así el
- * ancho persistido en un monitor grande no se come la ventana al tilearla,
- * pero tampoco se pierde: el valor guardado sigue siendo el preferido y vuelve
- * solo al ensanchar.
+ * The review's side columns (navigator, context panel) dock on `xl`/`lg`
+ * only; on `md`/`sm` each opens as a drawer over the center, which always
+ * keeps the room.
  */
-export function clampDidacticWidth(
+export function reviewColumnsAreDrawers(tier: WidthTier): boolean {
+  return tier === 'md' || tier === 'sm'
+}
+
+/**
+ * Painted width of the docked context panel: the user's preferred width,
+ * clamped against the CURRENT viewport. The maximum is the smaller of the
+ * tier's fraction and "what is left after giving the center
+ * `MIN_CENTER_WIDTH`" next to everything docked on the left (`leftFootprint`:
+ * the sidebar or its rail plus the navigator). The stored value stays the
+ * preference: it comes back when the window widens.
+ */
+export function clampContextWidth(
   preferred: number,
   viewportWidth: number,
-  sidebarWidth: number = SIDEBAR_WIDTH[widthTier(viewportWidth)],
+  leftFootprint: number = SIDEBAR_WIDTH[widthTier(viewportWidth)],
 ): number {
   const tier = widthTier(viewportWidth)
-  const byFraction = viewportWidth * DIDACTIC_MAX_FRACTION[tier]
-  const byCenter = viewportWidth - sidebarWidth - MIN_CENTER_WIDTH
-  const max = Math.max(DIDACTIC_PANEL_MIN_WIDTH, Math.round(Math.min(byFraction, byCenter)))
-  return Math.min(Math.max(Math.round(preferred), DIDACTIC_PANEL_MIN_WIDTH), max)
+  const byFraction = viewportWidth * CONTEXT_MAX_FRACTION[tier]
+  const byCenter = viewportWidth - leftFootprint - MIN_CENTER_WIDTH
+  const max = Math.max(CONTEXT_PANEL_MIN_WIDTH, Math.round(Math.min(byFraction, byCenter)))
+  return Math.min(Math.max(Math.round(preferred), CONTEXT_PANEL_MIN_WIDTH), max)
+}
+
+/** A dragged navigator width, within its limits. */
+export function clampNavigatorWidth(preferred: number): number {
+  return Math.min(Math.max(Math.round(preferred), NAVIGATOR_MIN_WIDTH), NAVIGATOR_MAX_WIDTH)
 }
 
 /** A dragged sidebar width, clamped against the viewport it is painted in. */
@@ -101,7 +119,7 @@ export function clampSidebarWidth(preferred: number, viewportWidth: number): num
 /**
  * Width the docked sidebar is painted at: the tier's default until the user
  * drags it (`preferred === null`), then their width clamped against the
- * CURRENT viewport. Like the didactic panel, the stored value is the
+ * CURRENT viewport. Like the context panel, the stored value is the
  * preference: tiling the window shrinks the column, widening it brings the
  * preference back. 0 on drawer tiers (the sidebar is an overlay there).
  */
@@ -127,14 +145,14 @@ export function sidebarFootprint(
 }
 
 /** Preferred width (px) of each narrow-tier drawer, before `drawerWidth` clamps it. */
-export const DRAWER_WIDTH = { sidebar: 300, files: 260, didactic: 360 } as const
+export const DRAWER_WIDTH = { sidebar: 300, navigator: 280, context: 360 } as const
 /** Most of its container a drawer may cover: the scrim beside it stays a visible way out. */
 const DRAWER_MAX_FRACTION = 0.85
 
 /**
  * Width a drawer is painted at: its preferred width, never more than 85% of
- * the container it slides over (the window row for the PR list and the AI
- * panel, the Files tab for the file column). `null` = not measured yet.
+ * the container it slides over (the window row for the PR list, the review
+ * row for the navigator and the context panel). `null` = not measured yet.
  */
 export function drawerWidth(preferred: number, containerWidth: number | null): number {
   if (containerWidth === null) return preferred

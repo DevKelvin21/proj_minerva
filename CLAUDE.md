@@ -46,7 +46,8 @@ unified patches built in main.
   `docs/plan-notifications.md`). Composition root: `default-scm.ts`. `viewer` (author / required / optional reviewer + own vote) is
   matched by identity in main, never by display login in the renderer.
 - **Title bar** (`components/layout/TitleBar.tsx`): OS-controls band, Home, then where you are
-  (`TitleBarLocation`: owl + repo or feature › #n Title), the Cmd/Ctrl+K `CommandPalette` (PRs
+  (`TitleBarLocation`: owl, or in review repo/feature › #n only, "#n" opening the palette; the
+  review header carries title + state), the Cmd/Ctrl+K `CommandPalette` (PRs
   from the dashboard cache, files of the PR under review, commands; filter in
   `lib/command-palette.ts`), `AiStatusChip` (model + that PR's analysis state), `AccountsMenu`
   (signed-in providers; ones needing the user stay inline as chips) and Settings. No sidebar
@@ -57,7 +58,21 @@ unified patches built in main.
   `xl`/`lg` dock the column (draggable) and fold it to the rail (`sidebarCollapsed`, persisted);
   `md`/`sm` always show the rail (`sidebarFootprint` = 56) and open the list as a drawer over
   it (`sidebarOpen`; Esc/scrim close; the covered rail is `inert` and drops the test id).
-  Cmd/Ctrl+B, the palette's `cmd:prList` and the toggle all call `toggleSidebarPanel`.
+  Cmd/Ctrl+B, the palette's `cmd:prList` and the toggle all call `toggleSidebarPanel`. While a
+  PR is under review the docked column sits as its rail (`sidebarFolded`); unfolding it there
+  lasts the session (`reviewSidebarExpanded`), so e2e opening a 2nd PR uses `openPrFromList`.
+- **Review layout** (`components/review/`, CodeRabbit-style): `ReviewPane` = a one-line
+  `ReviewHeader` (state, title, "N files · stack chip" → stack map + "Change target
+  branch…" panel, approvals, ONE `SubmitReviewMenu`), then `ReviewNavigator` (Layers | Files;
+  Layers = Overview, analysis section views, Conversation, the walkthrough layers + verdicts),
+  `ReviewCenter` (ONE `reviewView`: overview | conversation | layer | file | a section) and
+  `ContextPanel` (Activity / This layer | Ask AI; hideable, resizable; on the diagram views
+  its Selected card shows the picked part, its state pill and "Open layer n"). The Overview's
+  review points card and "N to check · N notes" stat read `reviewPointsOf`; a point's layer
+  number is `flatLayers[n - 1]`. On `md`/`sm` the
+  navigator and the context panel are drawers (`reviewColumnsAreDrawers`). The PR's threads,
+  files (`useReviewData`) and ONE analysis (`useReviewAnalysis`) are fetched once per PR and
+  shared by context. J/K (layers) and 1/2/3 (verdicts) live in `use-review-keys.ts`.
 - **Home dashboard** (`renderer/src/components/home/`): the app opens on `mainView: 'home'`
   (overview → repo page with viewer filters, Open / Closed / All and the full-width
   `StackBoard` → feature page); Open is the dashboard (open PRs only), Closed / All list that
@@ -67,20 +82,22 @@ unified patches built in main.
   `mainView === 'review'`. Feature groups = a label/tag shared by open PRs in ≥ 2 repos of
   the same provider + owner/org (key `provider:owner:tag`); custom names and hidden groups
   live in localStorage (prototype-less maps).
-- **Merge control** (`pr-detail/MergeControl.tsx`, end of the PR bar): split button + popover
-  fed by `scm:getMergeOptions` (allowed strategies, blocker, auto-merge offer/state). Writes go
+- **Merge options** (`pr-detail/MergePanel.tsx` + `hooks/use-merge-control.ts`, under the
+  review form in the header's "Submit review" popover) fed by `scm:getMergeOptions` (allowed
+  strategies, blocker, auto-merge offer/state; the Overview's "Before merge" card reads the
+  same options). Writes go
   through `scm:merge` / `scm:setAutoMerge`; refusals are `MERGE_CONFLICT`, `CHECKS_FAILING`,
   `MERGE_BLOCKED`, `FORBIDDEN`, or `CONFLICT` when the PR moved. GitHub auto-merge needs
   "Allow auto-merge" AND something pending (GitHub refuses it on a clean PR).
-- **Review control** (`pr-detail/ReviewControl.tsx`, just before Merge): T3 Code-style verdict
+- **Review form** (`pr-detail/ReviewPanel.tsx`, top of the "Submit review" popover): T3 Code-style verdict
   + summary + Submit review, through `scm:submitReview` (`main/scm/review.ts`). Verdicts per
   provider in `REVIEW_VERDICTS` (GitHub: comment / approve / request changes; Azure adds approve
   with suggestions and reject; -5 reads "Wait for author"). A vote gets the native confirm, a
   plain comment does not. GitHub refuses votes on your own PR (`viewer.isAuthor`, so PR detail
   carries `viewer` too) and needs a body for comment / request changes. Azure: vote = `PUT
   …/reviewers/{me}`, summary = a PR thread (`summaryFailed` if only the vote landed). The
-  trigger shows your own vote. Bar labels give way: Review < 940, Walkthrough < 840, Details <
-  776, tabs < 700 (the default 1400 px window must keep tab labels; merge.spec.ts sweeps en + es).
+  trigger shows your own vote (`data-vote`). The header gives way by its own width: the meta
+  line < 700, the approvals text < 760, the action's label < 520 (merge.spec.ts sweeps en + es).
 - **Notification sound + menu bar** (`notifications` in settings.json: `level`, `badge`, `sound`,
   `menuBar`; a file without the last two keeps its level/badge, missing = on): the sound rides the
   OS notification (`silent`, macOS `sound: 'Glass'`, `notificationSound` in `activity-notifier.ts`),
@@ -117,15 +134,28 @@ commit** and the model explores it with **read-only tools**. Jails: OpenCode
   fixtures (`main/ai/fixtures-diagrams.ts`). Mermaid stays ONLY for analyses persisted before
   the switch (`main/ai/legacy-diagrams.ts` upgrades them on load; `MermaidDiagram`, lazy,
   `securityLevel: 'strict'`); the prompt never asks for it.
+- **Change states / views / parts**: diagram parts carry `is-new|is-changed|is-same|is-removed`
+  (the kit draws translated tags), `data-when="before|after"` and `data-part` / `data-layer`.
+  `HtmlDiagram`'s `view` flips `data-view` on the frame root and `onSelectNode` listens on the
+  same-origin `contentDocument` (validated in `lib/diagram-interaction.ts`): both without
+  `allow-scripts`. The review's section views (`review/SectionView.tsx` `DiagramStage`) put
+  `DiagramViewSwitch` in the stage header and send picks to `selectDiagramNode` (store,
+  `data-layer` → `LayerRef`; cleared when the center changes view); the detached window uses
+  `DiagramChangeViews` (switch + "Selected:" line). With parts the zoom/pan frame keeps its
+  pointer events: `DiagramZoomPan` pans from the frame's document past 4 px and swallows that
+  click (e2e drags: gotcha 15).
+- **Review points**: `@@@POINT kind=check|note layer=<n> at="path:line"` + one sentence →
+  `summary.points` (validated in `shared/review-points.ts`); read them with `reviewPointsOf`,
+  which falls back to an older summary's "What to review" bullets.
 - **Guided walkthrough** (CodeRabbit "Change Stack" style): the mandatory `walkthrough`
   section (2nd, after `summary`) groups the PR into cohorts of ordered layers via
   `@@@LAYER cohort="…" title="…" files="path:12-40,55;other.ts"` markers; the markdown and an
   optional `@@@HTML` after a marker belong to that layer. Ranges are NEW-file lines
   (OLD-file for deleted files); `section-mapper.ts` drops layers without title/files. The
-  Files tab's third left-column mode (`fileTreeMode: 'layers'`, `LayerNavigator` +
-  `LayerContextBar`, J/K keys) consumes it through `useWalkthrough` (same analysis as the
-  didactic panel, no extra LLM call); unknown paths are listed as a warning, uncovered files
-  under "Not covered by any layer".
+  review navigator's Layers mode lists them (`LayerList`) and a layer is a center view
+  (`LayerView`: `LayerContextBar`, the diff cut to the layer's lines by `layerHunks` unless
+  "Show the whole file", the verdict bar), from the review's one analysis (no extra LLM call);
+  unknown paths are listed as a warning, uncovered files under "Not covered by any layer".
 - Detached didactic window: `#didactic/…` hash carrying the full `RepoRef` as validated
   base64url JSON (`shared/didactic-route.ts`); `main.tsx` reacts to `hashchange`.
 
@@ -223,7 +253,7 @@ author's Spanish logs, not maintained)
   typing). Error codes (`[SCM:CODE]`) never change; dev log lines stay untranslated.
 - **AI**: `buildAnalyzeSystemPrompt(language)` (English instructions) asks for output in the
   UI language captured at analysis start; `DidacticAnalysis.language` records it and the
-  didactic panel offers to regenerate when it differs. Mock AI: `fixtures.ts` (en) and
+  Overview (and the detached window) offers to regenerate when it differs. Mock AI: `fixtures.ts` (en) and
   `fixtures.es.ts` (es).
 
 ## Hard gotchas
@@ -244,6 +274,7 @@ author's Spanish logs, not maintained)
 12. Electron-hosted terminals (VS Code, T3 Code) export `ELECTRON_RUN_AS_NODE=1`, which makes Electron run as plain Node and die on `import … from 'electron'`: `unset` it before `npm run dev` (the e2e fixture strips it).
 13. Resize windows in tests with `setViewport` in `e2e/fixtures.ts` (CDP `Emulation.setDeviceMetricsOverride`), not `page.setViewportSize()`.
 14. The main window is frameless (`main/windows/title-bar.ts`): `TitleBar.tsx` is `app-drag`, and the OS controls' band comes from `env(titlebar-area-*)` (macOS traffic lights, Windows/Linux overlay recolored with the theme). Anything clickable or a popover opened from the bar needs `no-drag` (`button`/`a`/`input` get it from `styles.css`; containers take `data-no-drag`), or clicks move the window instead.
+15. E2E: `page.mouse.move` with a button held over a diagram frame hangs until the test times out (Playwright looks for a native drag by running a script in every frame; the script-less frame never answers). Drag with raw CDP `Input.dispatchMouseEvent` (`cdpDrag` in `diagram-states.spec.ts`); plain clicks and `press` are fine.
 
 ## Commands
 

@@ -6,6 +6,7 @@ import {
   mainWindow,
   setViewport,
   attachScreenshot,
+  openSubmitReview,
 } from './fixtures'
 import type { Page } from './fixtures'
 
@@ -35,11 +36,12 @@ const AZ_AUTO = 'Checkout v2: order status and currency'
 async function openPr(page: Page, title: string): Promise<void> {
   await aside(page).getByText(title).first().click()
   await expect(page.getByRole('heading', { name: title }).first()).toBeAttached()
-  await expect(page.getByTestId('merge-trigger')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByTestId('submit-review')).toBeVisible({ timeout: 20_000 })
 }
 
+/** The merge options live under the review form in the header's "Submit review" popover. */
 async function openMergePopover(page: Page): Promise<void> {
-  await page.getByTestId('merge-trigger').click()
+  await openSubmitReview(page)
   await expect(popover(page)).toBeVisible()
   // The options arrive: either "ready" or a blocker.
   await expect(
@@ -81,7 +83,8 @@ test('GitHub: merge #482 with the repository methods; the PR becomes merged', as
     await panel.getByTestId('merge-now').click()
     await expect(window.getByTestId('merge-notice')).toContainText('Merged')
     await expect(popover(window)).toHaveCount(0)
-    await expect(window.getByTestId('merge-trigger')).toHaveCount(0)
+    await expect(window.getByTestId('submit-review')).toHaveCount(0)
+    await expect(window.getByTestId('review-state')).toHaveText('Merged')
     await attachScreenshot(window, testInfo, 'github-merged')
 
     const state = await window.evaluate(async () => {
@@ -107,8 +110,8 @@ test('GitHub: auto-merge on #479 while checks run, shown with who and how, then 
     await panel.getByRole('radio', { name: 'Squash' }).check()
     await panel.getByTestId('auto-merge-on').click()
 
-    const trigger = window.getByTestId('merge-trigger')
-    await expect(trigger).toContainText('Auto-merge · Squash')
+    const badge = window.getByTestId('auto-merge-badge')
+    await expect(badge).toContainText('Auto-merge · Squash')
     await openMergePopover(window)
     const state = popover(window).getByTestId('auto-merge-state')
     await expect(state).toContainText('Auto-merge is on')
@@ -117,8 +120,9 @@ test('GitHub: auto-merge on #479 while checks run, shown with who and how, then 
     await attachScreenshot(window, testInfo, 'github-auto-merge-on')
 
     await state.getByTestId('auto-merge-off').click()
-    await expect(window.getByTestId('merge-primary')).toBeVisible()
-    await expect(window.getByTestId('merge-trigger')).not.toContainText('Auto-merge')
+    await expect(popover(window)).toHaveCount(0)
+    await expect(window.getByTestId('auto-merge-badge')).toHaveCount(0)
+    await expect(window.getByTestId('submit-review')).toBeVisible()
   })
 })
 
@@ -139,11 +143,10 @@ test('GitHub: conflicts, a forbidden method and auto-merge turned off in the rep
   )
   await attachScreenshot(window, testInfo, 'github-blocked')
 
-  // The quick half of the split button does not merge a blocked PR: it opens the options.
+  // Esc closes the popover; the Overview's "Before merge" card names the same blocker.
   await window.keyboard.press('Escape')
   await expect(popover(window)).toHaveCount(0)
-  await window.getByTestId('merge-primary').click()
-  await expect(popover(window)).toBeVisible()
+  await expect(window.getByTestId('before-merge-blocker')).toHaveAttribute('data-blocker', 'conflicts')
 })
 
 test('main refuses stale or blocked merges with typed codes, before any dialog', async ({
@@ -201,10 +204,10 @@ test('Azure DevOps: complete #108 semi-linear, deleting the branch and completin
   await withConfirm('accept', testInfo.outputPath('user-data'), async (window) => {
     await setViewport(window, 1600, 1000)
     await openPr(window, AZ_READY)
-    await expect(window.getByTestId('merge-primary')).toContainText('Complete')
     await openMergePopover(window)
     const panel = popover(window)
     await expect(panel).toContainText('Complete PR #108')
+    await expect(panel.getByTestId('merge-now')).toContainText('Complete')
     await expect(panel.getByTestId('merge-ready')).toContainText('every required policy passed')
     await expect(panel.getByRole('radio', { name: /Rebase/ }).first()).toBeDisabled()
     await expect(panel).toContainText('Not allowed by branch policy')
@@ -225,8 +228,7 @@ test('Azure DevOps: the auto-complete already on #101 (who, strategy, options), 
   await withConfirm('accept', testInfo.outputPath('user-data'), async (window) => {
     await setViewport(window, 1600, 1000)
     await openPr(window, AZ_AUTO)
-    const trigger = window.getByTestId('merge-trigger')
-    await expect(trigger).toContainText('Auto-complete · Squash')
+    await expect(window.getByTestId('auto-merge-badge')).toContainText('Auto-complete · Squash')
     await openMergePopover(window)
     const state = popover(window).getByTestId('auto-merge-state')
     await expect(state).toContainText('Auto-complete is on')
@@ -239,8 +241,9 @@ test('Azure DevOps: the auto-complete already on #101 (who, strategy, options), 
     await attachScreenshot(window, testInfo, 'azure-auto-complete-on')
 
     await state.getByTestId('auto-merge-off').click()
-    await expect(window.getByTestId('merge-primary')).toContainText('Complete')
-    await expect(window.getByTestId('merge-trigger')).not.toContainText('Auto-complete')
+    await expect(window.getByTestId('auto-merge-badge')).toHaveCount(0)
+    await openMergePopover(window)
+    await expect(popover(window).getByTestId('auto-merge-state')).toHaveCount(0)
   })
 })
 
@@ -257,84 +260,50 @@ test('tiled sizes: the control stays reachable and its popover fits the window',
     await window.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     )
-    // Narrow windows open the AI panel as a modal drawer over the review: close it.
-    const aiDrawer = window.getByRole('dialog', { name: /^(AI|IA)$/ })
-    if (await aiDrawer.isVisible()) {
-      await window.keyboard.press('Escape')
-      await expect(aiDrawer).toHaveCount(0)
-    }
-    await expect(window.getByTestId('merge-trigger')).toBeVisible()
+    await expect(window.getByTestId('submit-review')).toBeVisible()
     await openMergePopover(window)
-    const box = await popover(window).boundingBox()
+    const box = await window.getByTestId('submit-review-popover').boundingBox()
     expect(box).not.toBeNull()
     expect(box!.x).toBeGreaterThanOrEqual(0)
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.w + 1)
+    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.h + 1)
     await attachScreenshot(window, testInfo, 'merge-' + viewport.name)
     await window.keyboard.press('Escape')
     await expect(popover(window)).toHaveCount(0)
   }
 })
 
-/** Left/right edges of the PR bar's parts, in order: tabs, Details, Walkthrough, Review, Merge. */
-async function barEdges(page: Page) {
+/** Left/right edges of the one-line PR header's parts, in order: state, title, approvals, Submit review. */
+async function headerEdges(page: Page) {
   return page.evaluate(() => {
-    const box = (el: Element | null) => {
+    const header = document.querySelector('[data-testid="review-header"]')
+    const box = (el: Element | null | undefined) => {
       if (!el) return null
       const r = el.getBoundingClientRect()
       return { left: Math.round(r.left), right: Math.round(r.right) }
     }
-    // The tabs' visible box is their scroll container (the tablist itself may be wider and scrolled).
-    const tabs = document.querySelector('[role="tablist"][aria-label]')?.parentElement ?? null
-    const details = document.querySelector('[data-testid="pr-details"]')
-    const walkthrough = [...document.querySelectorAll('header button')].find((b) =>
-      /Walkthrough|Recorrido/.test(b.getAttribute('aria-label') ?? b.textContent ?? ''),
-    )
-    const review = document.querySelector('[data-testid="review-trigger"]')
-    const merge = document.querySelector('[data-testid="merge-trigger"]')?.closest('[data-no-drag]')
-    const bar = details?.closest('div.h-12')
     return {
-      tabsClipped: tabs ? tabs.scrollWidth > tabs.clientWidth + 1 : true,
-      tabs: box(tabs),
-      details: box(details),
-      walkthrough: box(walkthrough ?? null),
-      review: box(review),
-      merge: box(merge ?? null),
-      bar: box(bar ?? null),
+      overflow: header ? header.scrollWidth - header.clientWidth : 1,
+      header: box(header),
+      parts: [
+        box(header?.querySelector('[data-testid="review-state"]')),
+        box(header?.querySelector('h1')),
+        box(header?.querySelector('[data-testid="review-approvals"]')),
+        box(header?.querySelector('[data-testid="submit-review"]')),
+      ],
     }
   })
 }
 
-// With both panels docked, the bar content (what PrHeader measures: the box
-// minus its 24 px padding) is the window width minus ~684 px. 1560 leaves
-// ~876 px, past the 840 px Walkthrough breakpoint (a labeled Walkthrough plus
-// labeled Spanish tabs needs ~834 px); 1520–1300 leave ~836–616 px: the band
-// where labeled tabs, Details, Walkthrough and Review crowd each other; 860–760
-// leave ~400 px, the narrowest bar.
-// Known gap: Spanish tab labels clip on ~700–727 px bar contents (windows
-// ~1384–1411), between the tabs' 700 px breakpoint and what they need.
-const LABELED_WALKTHROUGH_WIDTH = 1560
-const BAR_WIDTHS = {
-  en: [
-    LABELED_WALKTHROUGH_WIDTH,
-    1520,
-    1480,
-    1440,
-    1400,
-    1360,
-    1320,
-    1300,
-    1280,
-    960,
-    860,
-    760,
-    700,
-    600,
-  ],
-  es: [LABELED_WALKTHROUGH_WIDTH, 1520, 1480, 1460, 1440, 1420, 1360, 1300, 860, 760],
+// The header gives way in order (`ReviewHeader`): the meta line under 700 px
+// of header, the approvals text under 760 px, the action's label under 520 px.
+const HEADER_WIDTHS = {
+  en: [1600, 1400, 1360, 1200, 1040, 1024, 960, 900, 860, 760, 700, 600, 560],
+  es: [1600, 1400, 1200, 1024, 900, 760, 600, 560],
 }
 
 for (const language of ['en', 'es'] as const) {
-  test(`narrow windows (${language}): tabs, Details, Walkthrough, Review and Merge never overlap`, async ({
+  test(`narrow windows (${language}): the PR header's state, title, approvals and Submit review never overlap`, async ({
     window,
   }, testInfo) => {
     await openPr(window, 'Checkout v2: submit validation')
@@ -342,40 +311,29 @@ for (const language of ['en', 'es'] as const) {
       await window.evaluate(() => window.minerva.settings.setLanguage({ language: 'es' }))
       await expect.poll(() => window.evaluate(() => document.documentElement.lang)).toBe('es')
     }
-    for (const width of BAR_WIDTHS[language]) {
+    for (const width of HEADER_WIDTHS[language]) {
       await setViewport(window, width, 800)
       await window.evaluate(
         () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
       )
-      const aiDrawer = window.getByRole('dialog', { name: /^(AI|IA)$/ })
-      if (await aiDrawer.isVisible()) {
-        await window.keyboard.press('Escape')
-        await expect(aiDrawer).toHaveCount(0)
-      }
-      await expect(window.getByTestId('merge-trigger')).toBeVisible()
-      const edges = await barEdges(window)
-      const parts = [edges.tabs, edges.details, edges.walkthrough, edges.review, edges.merge]
-      for (const part of parts) expect(part, `width ${width}`).not.toBeNull()
-      for (let i = 1; i < parts.length; i++) {
+      await expect(window.getByTestId('submit-review')).toBeVisible()
+      const edges = await headerEdges(window)
+      expect(edges.overflow, `width ${width}: nothing overflows the header`).toBeLessThanOrEqual(0)
+      for (const part of edges.parts) expect(part, `width ${width}`).not.toBeNull()
+      for (let i = 1; i < edges.parts.length; i++) {
         expect(
-          parts[i]!.left,
+          edges.parts[i]!.left,
           `width ${width}: part ${i} starts after part ${i - 1}`,
-        ).toBeGreaterThanOrEqual(parts[i - 1]!.right)
+        ).toBeGreaterThanOrEqual(edges.parts[i - 1]!.right)
       }
-      expect(edges.tabsClipped, `width ${width}: every tab fits`).toBe(false)
-      expect(edges.merge!.right, `width ${width}: Merge inside the bar`).toBeLessThanOrEqual(
-        edges.bar!.right,
+      expect(edges.parts[3]!.right, `width ${width}: Submit review inside the header`).toBeLessThanOrEqual(
+        edges.header!.right,
       )
-      if (width === LABELED_WALKTHROUGH_WIDTH) {
-        // Pins the threshold from above: a breakpoint over ~870 px would hide this label.
-        // Icon-only, the name moves to aria-label; labeled, the visible text names it.
-        const walkthrough = window.getByRole('button', { name: /^(Walkthrough|Recorrido)$/ })
-        await expect(walkthrough, `width ${width}: Walkthrough keeps its label`).toHaveText(
-          /Walkthrough|Recorrido/,
-        )
-        await expect(walkthrough).not.toHaveAttribute('aria-label')
-      }
-      await attachScreenshot(window, testInfo, `bar-${language}-${width}`)
+      // The action keeps its name: its label, or (narrow) its aria-label.
+      await expect(window.getByTestId('submit-review')).toHaveAccessibleName(
+        language === 'es' ? /Enviar revisión/ : /Submit review/,
+      )
+      await attachScreenshot(window, testInfo, `header-${language}-${width}`)
     }
   })
 }

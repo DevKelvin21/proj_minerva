@@ -27,6 +27,7 @@ import type {
   WalkthroughLayer,
   WalkthroughLineRange,
 } from '../../shared/types'
+import { mapReviewPoints } from '../../shared/review-points'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -187,8 +188,14 @@ export function mapRawSection(raw: unknown): DidacticSection | null {
   if (!isNonEmptyString(raw.markdown)) return null
 
   switch (raw.kind) {
-    case 'summary':
-      return { kind: 'summary', markdown: raw.markdown }
+    case 'summary': {
+      // Points are optional and validated one by one: a bad one is dropped,
+      // never the summary.
+      const points = mapReviewPoints(raw.points)
+      return points.length > 0
+        ? { kind: 'summary', markdown: raw.markdown, points }
+        : { kind: 'summary', markdown: raw.markdown }
+    }
 
     case 'architecture':
     case 'schema': {

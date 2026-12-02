@@ -18,7 +18,7 @@ interface FileRowProps {
 
 /**
  * One changed file as a full-width row button: icon, name, `+n −n`. Used by
- * the Files tab's tree and list and by the layers navigator. The focus ring
+ * the review navigator's file tree and list and its layers. The focus ring
  * is drawn inside the row so the scrolling column does not clip it.
  */
 export function FileRow({

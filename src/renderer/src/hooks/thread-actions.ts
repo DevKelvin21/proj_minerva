@@ -11,7 +11,7 @@ import { useFileLines, type FileLinesState } from './use-file-content'
 /**
  * What every thread card needs from the PR it belongs to, wherever it renders
  * (Conversation, Files, Comments): who to ask for code and how to write. Set
- * once per PR in `CenterPane`, so the diff components don't have to thread
+ * once per PR in `ReviewPane`, so the diff components do not have to thread
  * these through every row.
  */
 export interface ThreadActions {

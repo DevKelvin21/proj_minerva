@@ -13,11 +13,7 @@ interface DiagramWords {
   newTag: string
   changedTag: string
   removedTag: string
-  customer: string
-  shopsOnShopwave: string
-  exposesRest: string
   validatesCoupons: string
-  database: string
   delegatesValidation: string
   readsWrites: string
   status200or409: string
@@ -44,6 +40,13 @@ interface DiagramWords {
   lockQuestion: string
   conditionalWrite: string
   enqueue: string
+  cartPage: string
+  webApp: string
+  cartRequests: string
+  cartRoutes: string
+  couponRepository: string
+  shopwaveApi: string
+  noCouponsBefore: string
 }
 
 const WORDS: Record<AppLocale, DiagramWords> = {
@@ -51,11 +54,7 @@ const WORDS: Record<AppLocale, DiagramWords> = {
     newTag: 'NEW',
     changedTag: 'CHANGED',
     removedTag: 'REMOVED',
-    customer: 'Customer',
-    shopsOnShopwave: 'Shops on Shopwave',
-    exposesRest: 'Node.js · REST for customers',
     validatesCoupons: 'Validates and applies coupons',
-    database: 'Database',
     delegatesValidation: 'delegates validation',
     readsWrites: 'reads and writes',
     status200or409: '200 or 409',
@@ -82,16 +81,19 @@ const WORDS: Record<AppLocale, DiagramWords> = {
     lockQuestion: 'The lock must be shared by every concurrent invocation',
     conditionalWrite: 'conditional write',
     enqueue: 'enqueue',
+    cartPage: 'Cart page',
+    webApp: 'Web app',
+    cartRequests: 'cart requests',
+    cartRoutes: 'Cart routes',
+    couponRepository: 'Coupon repository',
+    shopwaveApi: 'Shopwave API',
+    noCouponsBefore: 'Before this PR a cart had no way to take a coupon: its total only came from CartService.',
   },
   es: {
     newTag: 'NUEVO',
     changedTag: 'CAMBIA',
     removedTag: 'ELIMINADO',
-    customer: 'Cliente',
-    shopsOnShopwave: 'Compra en Shopwave',
-    exposesRest: 'Node.js · REST para clientes',
     validatesCoupons: 'Valida y aplica cupones',
-    database: 'Base de datos',
     delegatesValidation: 'delega la validación',
     readsWrites: 'lee y escribe',
     status200or409: '200 o 409',
@@ -118,6 +120,13 @@ const WORDS: Record<AppLocale, DiagramWords> = {
     lockQuestion: 'El lock debe ser compartido por todas las invocaciones concurrentes',
     conditionalWrite: 'escritura condicional',
     enqueue: 'encola',
+    cartPage: 'Página del carrito',
+    webApp: 'App web',
+    cartRequests: 'pedidos del carrito',
+    cartRoutes: 'Rutas del carrito',
+    couponRepository: 'Repositorio de cupones',
+    shopwaveApi: 'API de Shopwave',
+    noCouponsBefore: 'Antes de este PR un carrito no podía recibir un cupón: su total solo salía de CartService.',
   },
 }
 
@@ -139,6 +148,42 @@ function node(name: string, meta: string, state = ''): string {
 
 function edge(label: string, extra = ''): string {
   return '<div class="edge' + (extra ? ' ' + extra : '') + '">' + label + '</div>'
+}
+
+type PartState = 'new' | 'changed' | 'same' | 'removed'
+
+/** A clickable part with a change state (`is-*`), as the prompt asks for architecture diagrams. */
+function part(
+  name: string,
+  meta: string,
+  state: PartState,
+  attrs: { label: string; layer?: number; when?: 'before' | 'after' },
+): string {
+  return (
+    '<div class="node is-' +
+    state +
+    '"' +
+    (attrs.when ? ' data-when="' + attrs.when + '"' : '') +
+    ' data-part="' +
+    attrs.label +
+    '"' +
+    (attrs.layer !== undefined ? ' data-layer="' + attrs.layer + '"' : '') +
+    '><span class="name">' +
+    name +
+    '</span><span class="meta">' +
+    meta +
+    '</span></div>'
+  )
+}
+
+/** An edge with a change state, optionally on one side of the PR only. */
+function stateEdge(label: string, state: PartState, when?: 'before' | 'after'): string {
+  return '<div class="edge is-' + state + '"' + (when ? ' data-when="' + when + '"' : '') + '>' + label + '</div>'
+}
+
+/** A state legend: empty tags, the kit writes the translated labels. */
+function stateLegend(states: PartState[]): string {
+  return '<div class="legend">' + states.map((s) => '<span class="tag is-' + s + '"></span>').join('') + '</div>'
 }
 
 function legend(w: DiagramWords, states: Array<'new' | 'changed' | 'removed'>): string {
@@ -174,23 +219,26 @@ export function fixtureDiagrams(locale: AppLocale): {
         '</ol>\n',
     ),
 
+    // Change states, before/after tags and clickable parts: layer 1 is the
+    // CouponService layer of the walkthrough, layer 2 the route wiring.
     pr482Architecture: html(
       '<div class="diagram">\n' +
         '  <div class="row">\n' +
-        '    ' + node(w.customer, w.shopsOnShopwave, 'external') + '\n' +
-        '    ' + edge('POST apply-coupon') + '\n' +
-        '    <div class="group">\n' +
-        '      <span class="label">Shopwave</span>\n' +
+        '    ' + part(w.cartPage, w.webApp, 'same', { label: w.cartPage }) + '\n' +
+        '    ' + stateEdge(w.cartRequests, 'same') + '\n' +
+        '    <div class="group is-same">\n' +
+        '      <span class="label">' + w.shopwaveApi + '</span>\n' +
         '      <div class="row">\n' +
-        '        ' + node('API', w.exposesRest) + '\n' +
-        '        ' + edge(w.delegatesValidation, 'new') + '\n' +
-        '        ' + node('CouponService <span class="tag new">' + w.newTag + '</span>', w.validatesCoupons, 'new') + '\n' +
-        '        ' + edge(w.readsWrites, 'new') + '\n' +
-        '        ' + node(w.database, 'PostgreSQL') + '\n' +
+        '        ' + part(w.cartRoutes, 'Express · POST apply-coupon', 'changed', { label: w.cartRoutes, layer: 2 }) + '\n' +
+        '        ' + stateEdge(w.delegatesValidation, 'new', 'after') + '\n' +
+        '        ' + part('CouponService', w.validatesCoupons, 'new', { label: 'CouponService', layer: 1, when: 'after' }) + '\n' +
+        '        ' + stateEdge('findByCode', 'new', 'after') + '\n' +
+        '        ' + part(w.couponRepository, 'PostgreSQL', 'same', { label: w.couponRepository }) + '\n' +
         '      </div>\n' +
         '    </div>\n' +
         '  </div>\n' +
-        '  ' + legend(w, ['new']) + '\n' +
+        '  <p class="note" data-when="before">' + w.noCouponsBefore + '</p>\n' +
+        '  ' + stateLegend(['new', 'changed', 'same']) + '\n' +
         '</div>\n',
     ),
 

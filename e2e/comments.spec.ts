@@ -1,4 +1,14 @@
-import { test, expect, setViewport, attachScreenshot, expandThread } from './fixtures'
+import {
+  test,
+  expect,
+  setViewport,
+  attachScreenshot,
+  expandThread,
+  navItem,
+  openPrFromList,
+  showFiles,
+  showReviewView,
+} from './fixtures'
 import type { Page } from './fixtures'
 
 /**
@@ -10,9 +20,6 @@ import type { Page } from './fixtures'
  * lands in the mock's memory.
  */
 
-const aside = (page: Page) => page.locator('aside')
-const tab = (page: Page, name: RegExp) =>
-  page.getByRole('tablist', { name: 'Pull request views' }).getByRole('tab', { name })
 const filters = (page: Page) => page.getByRole('group', { name: 'Filter threads' })
 const filterButton = (page: Page, label: string) =>
   filters(page).getByRole('button', { name: new RegExp('^' + label + ' \\d+$') })
@@ -29,7 +36,7 @@ const webRepo = {
 }
 
 async function openPr(page: Page, title: string): Promise<void> {
-  await aside(page).getByText(title).first().click()
+  await openPrFromList(page, title)
   await expect(page.getByRole('heading', { name: title }).first()).toBeVisible()
 }
 
@@ -39,10 +46,13 @@ test('#108: every status label, counts per filter, and a status change persists'
   await openPr(window, 'Fix cart rounding')
 
   // Tab label carries the open-thread count (active + pending).
-  await expect(tab(window, /^Comments · 2 open$/)).toBeVisible()
-  await tab(window, /^Comments/).click()
+  await expect(navItem(window, 'conversation')).toContainText('2')
+  await showReviewView(window, 'conversation')
 
-  // Filter counts: Open 2, All 6, one per status.
+  // Filter counts: All 6 (the default), Open 2, one per status.
+  await expect(filterButton(window, 'All')).toHaveAttribute('aria-pressed', 'true')
+  await expect(window.locator('[data-thread-id]')).toHaveCount(6)
+  await filterButton(window, 'Open').click()
   await expect(filterButton(window, 'Open')).toHaveAttribute('aria-pressed', 'true')
   await expect(filterButton(window, 'Open')).toHaveText(/Open\s*2/)
   await expect(filterButton(window, 'All')).toHaveText(/All\s*6/)
@@ -50,7 +60,7 @@ test('#108: every status label, counts per filter, and a status change persists'
     await expect(filterButton(window, label)).toHaveText(new RegExp(label + '\\s*1'))
   }
 
-  // Open only (default): the active and the pending thread.
+  // Open only: the active and the pending thread.
   await expect(window.locator('[data-thread-id]')).toHaveCount(2)
 
   // All: every status shows its label in the picker.
@@ -84,7 +94,7 @@ test('#108: every status label, counts per filter, and a status change persists'
   await card(window, '1').getByLabel('Thread status').selectOption('wont_fix')
   await expect(card(window, '1').getByLabel('Thread status')).toHaveValue('wont_fix')
   await expect(filterButton(window, 'Open')).toHaveText(/Open\s*1/)
-  await expect(tab(window, /^Comments · 1 open$/)).toBeVisible()
+  await expect(navItem(window, 'conversation')).toContainText('1')
 
   // Persisted: a fresh read of the threads (main + provider) has it...
   const threads = await window.evaluate(
@@ -98,7 +108,7 @@ test('#108: every status label, counts per filter, and a status change persists'
   // ...and so does the UI after reloading the PR.
   await openPr(window, 'Checkout v2: submit validation')
   await openPr(window, 'Fix cart rounding')
-  await tab(window, /^Comments/).click()
+  await showReviewView(window, 'conversation')
   await filterButton(window, 'All').click()
   await expect(card(window, '1').getByLabel('Thread status')).toHaveValue('wont_fix')
   await filterButton(window, "Won't fix").click()
@@ -109,7 +119,7 @@ test('#102: a comment outside every hunk shows next to its line; outdated badge;
   window,
 }, testInfo) => {
   await openPr(window, 'Checkout v2: submit validation')
-  await tab(window, /^Files/).click()
+  await showFiles(window)
 
   // Line 12 is outside the only hunk: the file is fetched and the lines around
   // the comment are revealed in place.
@@ -164,7 +174,7 @@ test('suggestions: insert from the head file, post, and render as a mini-diff', 
   window,
 }, testInfo) => {
   await openPr(window, 'Checkout v2: submit validation')
-  await tab(window, /^Files/).click()
+  await showFiles(window)
   const thread = window.locator('#thread-1')
   await expect(thread).toBeVisible()
   await expandThread(thread)
@@ -193,7 +203,7 @@ test('suggestions: insert from the head file, post, and render as a mini-diff', 
 
   // New line comment on #108 (RIGHT line 3): insert, edit, post, rendered.
   await openPr(window, 'Fix cart rounding')
-  await tab(window, /^Files/).click()
+  await showFiles(window)
   const line3 = window.locator('[data-new-line="3"]').first()
   await expect(line3).toContainText('return cents / 100')
   await line3.hover()
@@ -221,7 +231,7 @@ test('Comments view: filters, General group, and jumping to a hidden line', asyn
   window,
 }, testInfo) => {
   await openPr(window, 'Checkout v2: submit validation')
-  await tab(window, /^Comments · 2 open$/).click()
+  await showReviewView(window, 'conversation')
   await expect(filterButton(window, 'Open')).toHaveText(/Open\s*2/)
   // The third thread is resolved (on a file a later push removed).
   await expect(filterButton(window, 'All')).toHaveText(/All\s*3/)
@@ -233,7 +243,7 @@ test('Comments view: filters, General group, and jumping to a hidden line', asyn
 
   // Jump: Files tab, the file, line 12 revealed, highlighted and in view.
   await window.getByRole('link', { name: 'src/Services/CheckoutService.cs:12' }).click()
-  await expect(tab(window, /^Files/)).toHaveAttribute('aria-selected', 'true')
+  await expect(window.getByTestId('review-center')).toHaveAttribute('data-view', 'file')
   const focused = window.locator('[data-new-line="12"][data-focused="true"]').first()
   await expect(focused).toContainText('// Line 12: kept as context.')
   await expect(focused).toBeInViewport()
@@ -242,12 +252,13 @@ test('Comments view: filters, General group, and jumping to a hidden line', asyn
 
   // #105: a general (PR-level) thread lands under "General".
   await openPr(window, 'Refund ledger')
-  await tab(window, /^Comments/).click()
+  await showReviewView(window, 'conversation')
   await expect(window.locator('[data-thread-group="general"]')).toContainText('Retarget to main?')
 })
 
 test('GitHub #482: chip jumps to the diff thread and accepts a reply', async ({ window }) => {
   await window.getByText('Add POST /carts/:id/apply-coupon').first().click()
+  await showReviewView(window, 'conversation')
   const chip = window.locator('[role="link"]', { hasText: /coupon-service\.ts:\d+/ }).first()
   await expect(chip).toBeVisible()
   await chip.click()
@@ -268,7 +279,7 @@ test('GitHub #482: chip jumps to the diff thread and accepts a reply', async ({ 
 
 test('gutter indicators for line threads (#479)', async ({ window }) => {
   await window.getByText('Add refunds table and migration').first().click()
-  await tab(window, /^Files/).click()
+  await showFiles(window)
   await expect(window.locator('svg.lucide-message-square').first()).toBeVisible()
 })
 
@@ -281,7 +292,7 @@ const VIEWPORTS = [
 
 test('Files tab with comments at tiled sizes', async ({ window }, testInfo) => {
   await openPr(window, 'Checkout v2: submit validation')
-  await tab(window, /^Files/).click()
+  await showFiles(window)
   await expect(window.locator('#thread-1')).toBeVisible()
 
   for (const viewport of VIEWPORTS) {

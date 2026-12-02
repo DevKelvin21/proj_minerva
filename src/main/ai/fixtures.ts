@@ -113,12 +113,44 @@ const pr482Sections: DidacticSection[] = [
       'and, if it is valid, recalculates the total of the active cart.\n\n' +
       '**Why it matters:** it is the first point where a customer can change the cart total with ' +
       'an external code. A bug here can turn into unbounded discounts (lost revenue) or legitimate ' +
-      'coupons being rejected (bad experience).\n\n' +
-      '**What to review:**\n' +
-      '- The discount clamp: the comment thread points out that an uncapped `coupon.discountRate` ' +
-      'could reach 100%; confirm the fix (clamp to 0.9) is in this diff.\n' +
-      '- The "coupon already applied" case (409) still has no test, according to the last review comment.\n' +
-      '- That all the validation lives in `CouponService` and is not duplicated in the route handler.',
+      'coupons being rejected (bad experience).',
+    // Structured review points (`@@@POINT`): layers are the walkthrough's
+    // below (1 = CouponService, 2 = route wiring, 3 = test), lines are the
+    // mock diff's NEW-file lines.
+    points: [
+      {
+        kind: 'check',
+        text:
+          'The discount clamp: `coupon.discountRate` is applied uncapped, so a 100% coupon zeroes the ' +
+          'total; confirm the clamp to 0.9 promised in the thread is in this diff.',
+        layer: 1,
+        path: 'src/services/coupon-service.ts',
+        line: 18,
+      },
+      {
+        kind: 'check',
+        text: 'The "coupon already applied" case (409) and the happy path still have no test.',
+        layer: 3,
+        path: 'src/services/coupon-service.test.ts',
+        line: 5,
+      },
+      {
+        kind: 'check',
+        text: '`req.body.code` reaches `CouponService.apply` without any input validation.',
+        layer: 2,
+        path: 'src/routes/carts.ts',
+        line: 25,
+      },
+      {
+        kind: 'note',
+        text:
+          'Every failure answers 409, an expired code too: the endpoint docs promise a 200 with ' +
+          '`ok: false` for that case.',
+        layer: 2,
+        path: 'src/routes/carts.ts',
+        line: 26,
+      },
+    ],
   },
   {
     kind: 'walkthrough',
@@ -165,7 +197,7 @@ const pr482Sections: DidacticSection[] = [
       '**Environment variables needed to run the API:** `DATABASE_URL` (Postgres connection, ' +
       'used by `CartService`/`OrderRepository`) and `PORT` (HTTP port).\n\n' +
       '**NEW environment variables in this PR:** yes — `CouponService` introduces a configurable ' +
-      'cap for the maximum discount (see "What to review" above, the clamp to 0.9):\n\n' +
+      'cap for the maximum discount (see the review points above, the clamp to 0.9):\n\n' +
       '| Variable | Purpose | Example value |\n' +
       '|---|---|---|\n' +
       '| `COUPON_MAX_DISCOUNT_RATE` | Upper bound of the `discountRate` that `CouponService.apply` ' +

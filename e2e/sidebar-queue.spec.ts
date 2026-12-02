@@ -56,7 +56,7 @@ test('Queue: sections by what PRs need, a status per row, local filter, folds re
     .getByRole('button', { name: /Fix cart rounding/ })
     .first()
     .click()
-  await expect(window.locator('header:has(h1)')).toContainText('#108')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#108')
 })
 
 test('Rail: Cmd/Ctrl+B folds the sidebar to view buttons and recent PRs', async ({
@@ -68,8 +68,12 @@ test('Rail: Cmd/Ctrl+B folds the sidebar to view buttons and recent PRs', async 
     .getByRole('button', { name: /Fix cart rounding/ })
     .first()
     .click()
-  await expect(window.locator('header:has(h1)')).toContainText('#108')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#108')
 
+  // The review sits the sidebar on its rail; the toggle unfolds it and folds it back.
+  await expect(aside(window)).toHaveCount(0)
+  await window.getByTestId('sidebar-toggle').click()
+  await expect(aside(window)).toBeVisible()
   await window.getByTestId('sidebar-toggle').click()
   await expect(aside(window)).toHaveCount(0)
   await expect(rail(window)).toBeVisible()
@@ -135,7 +139,7 @@ test('Resize: drag the sidebar edge, the width is remembered, double-click resto
   expect(await widthOf()).toBe(280)
 })
 
-test('AI panel resize: arrows, Home/End and double-click on its left edge', async ({
+test('context panel resize: arrows, Home/End and double-click on its left edge', async ({
   window,
 }, testInfo) => {
   await setViewport(window, 1600, 1000)
@@ -143,25 +147,25 @@ test('AI panel resize: arrows, Home/End and double-click on its left edge', asyn
     .getByRole('button', { name: /Fix cart rounding/ })
     .first()
     .click()
-  await expect(window.locator('header:has(h1)')).toContainText('#108')
-  const handle = window.getByRole('separator', { name: 'Resize AI panel' })
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#108')
+  const handle = window.getByRole('separator', { name: 'Resize the context panel' })
   const panel = handle.locator('xpath=..')
   const widthOf = async (): Promise<number> => Math.round((await panel.boundingBox())?.width ?? 0)
-  await expect(handle).toHaveAttribute('aria-valuenow', '380')
-  expect(await widthOf()).toBe(380)
+  await expect(handle).toHaveAttribute('aria-valuenow', '300')
+  expect(await widthOf()).toBe(300)
 
   // The edge is on the left: ArrowLeft widens the panel, ArrowRight narrows it.
   await handle.focus()
   await window.keyboard.press('ArrowLeft')
-  await expect(handle).toHaveAttribute('aria-valuenow', '396')
-  expect(await widthOf()).toBe(396)
+  await expect(handle).toHaveAttribute('aria-valuenow', '316')
+  expect(await widthOf()).toBe(316)
   await window.keyboard.press('ArrowRight')
   await window.keyboard.press('ArrowRight')
-  await expect(handle).toHaveAttribute('aria-valuenow', '364')
+  await expect(handle).toHaveAttribute('aria-valuenow', '284')
 
   await window.keyboard.press('Home')
-  await expect(handle).toHaveAttribute('aria-valuenow', '300')
-  expect(await widthOf()).toBe(300)
+  await expect(handle).toHaveAttribute('aria-valuenow', '260')
+  expect(await widthOf()).toBe(260)
   await window.keyboard.press('End')
   const max = await handle.getAttribute('aria-valuemax')
   await expect(handle).toHaveAttribute('aria-valuenow', max ?? '')
@@ -169,10 +173,10 @@ test('AI panel resize: arrows, Home/End and double-click on its left edge', asyn
   await attachScreenshot(window, testInfo, 'ai-panel-resized')
 
   await handle.dblclick()
-  await expect(handle).toHaveAttribute('aria-valuenow', '380')
+  await expect(handle).toHaveAttribute('aria-valuenow', '300')
 })
 
-test('Didactic panel closed takes no room: no folded strip on the right', async ({
+test('context panel hidden takes no room: no folded strip on the right', async ({
   window,
 }, testInfo) => {
   await setViewport(window, 1600, 1000)
@@ -180,10 +184,10 @@ test('Didactic panel closed takes no room: no folded strip on the right', async 
     .getByRole('button', { name: /Fix cart rounding/ })
     .first()
     .click()
-  await expect(window.locator('header:has(h1)')).toContainText('#108')
-  const toggle = window.locator('header button[aria-label="AI panel"]')
-  await expect(window.getByRole('button', { name: 'Close AI panel' })).toBeVisible()
-  await window.getByRole('button', { name: 'Close AI panel' }).click()
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#108')
+  const toggle = window.locator('header button[aria-label="Context panel"]')
+  await expect(window.getByRole('button', { name: 'Hide the context panel' })).toBeVisible()
+  await window.getByRole('button', { name: 'Hide the context panel' }).click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   // The review fills the window up to its right edge.
   const review = window.getByTestId('review-view').locator('> *').first()
@@ -193,5 +197,5 @@ test('Didactic panel closed takes no room: no folded strip on the right', async 
   expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBe(viewport)
   await attachScreenshot(window, testInfo, 'didactic-panel-closed')
   await toggle.click()
-  await expect(window.getByRole('button', { name: 'Close AI panel' })).toBeVisible()
+  await expect(window.getByRole('button', { name: 'Hide the context panel' })).toBeVisible()
 })

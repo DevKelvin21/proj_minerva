@@ -7,6 +7,8 @@ import {
   mainWindow,
   openAskTab,
   setViewport,
+  contextTab,
+  showReviewView,
 } from './fixtures'
 import type { Page } from './fixtures'
 
@@ -27,9 +29,10 @@ const listToggle = (page: Page) => page.getByTestId('chat-conversation-toggle')
 const conversations = (page: Page) =>
   page.getByTestId('chat-conversation-list').getByTestId('chat-conversation')
 
-/** #482 in the Files tab on coupon-service.ts (through the Conversation tab's `path:line` chip). */
+/** #482's file view on coupon-service.ts (through the Conversation's `path:line` chip). */
 async function openCouponService(window: Page): Promise<void> {
   await window.getByText(PR_TITLE).first().click()
+  await showReviewView(window, 'conversation')
   const chip = window.locator('[role="link"]', { hasText: /coupon-service\.ts:\d+/ }).first()
   await chip.click()
   await expect(window.locator('[data-thread-id="thread-482-1"]')).toBeVisible()
@@ -60,24 +63,26 @@ test('lines and a thread become chips, the answer streams in, and it can become 
   await setViewport(window, 1600, 1000)
   await openCouponService(window)
 
-  // A new user's panel opens on Analysis (the didactic part), not an empty chat.
-  const askTab = window.getByRole('tab', { name: 'Ask', exact: true })
-  const analysisTab = window.getByRole('tab', { name: 'Analysis', exact: true })
-  await expect(analysisTab).toHaveAttribute('aria-selected', 'true')
+  // The context panel opens on the view's context (Activity), not an empty chat.
+  const askTab = contextTab(window, 'Ask AI')
+  const activityTab = contextTab(window, 'Activity')
+  await expect(activityTab).toHaveAttribute('aria-selected', 'true')
 
   // Real tabs: one Tab stop, arrows switch and move focus, the panel is labelled by its tab.
   await expect(askTab).toHaveAttribute('tabindex', '-1')
-  await analysisTab.focus()
-  await window.keyboard.press('ArrowLeft')
+  await activityTab.focus()
+  await window.keyboard.press('ArrowRight')
   await expect(askTab).toBeFocused()
   await expect(askTab).toHaveAttribute('aria-selected', 'true')
-  await window.keyboard.press('End')
-  await expect(analysisTab).toBeFocused()
-  await expect(analysisTab).toHaveAttribute('aria-selected', 'true')
-  await expect(window.getByRole('tabpanel', { name: 'Analysis' })).toBeVisible()
   await window.keyboard.press('Home')
+  await expect(activityTab).toBeFocused()
+  await expect(activityTab).toHaveAttribute('aria-selected', 'true')
+  await expect(window.getByRole('tabpanel', { name: 'Activity' })).toBeVisible()
+  await window.keyboard.press('End')
   await expect(askTab).toBeFocused()
   await expect(askTab).toHaveAttribute('aria-selected', 'true')
+  // On a file, Ask AI offers that file as the question's scope.
+  await expect(window.getByTestId('ask-scope')).toContainText('src/services/coupon-service.ts')
   // Ask shows the hint while nothing is open.
   await expect(window.getByTestId('ask-tab')).toContainText('Ask about this pull request')
 
@@ -284,7 +289,7 @@ test('narrow window: the chat is an overlay and adding a line leaves the diff in
   await openCouponService(window)
   await setViewport(window, 700, 900)
 
-  // The panel opens over the center on `sm`; close it to work on the diff.
+  // The panel is a drawer over the center on `md`/`sm`; close it to work on the diff.
   await openAskTab(window)
   const askTab = window.getByTestId('ask-tab')
   await expect(askTab).toBeVisible()
@@ -296,15 +301,15 @@ test('narrow window: the chat is an overlay and adding a line leaves the diff in
   // A drawer: Esc closes it too, the title bar toggle brings it back.
   await window.keyboard.press('Escape')
   await expect(askTab).toHaveCount(0)
-  await window.locator('header button[aria-label="AI panel"]').click()
+  await window.locator('header button[aria-label="Context panel"]').click()
   await expect(askTab).toBeVisible()
-  await window.getByRole('button', { name: 'Close AI panel' }).click()
+  await window.getByRole('button', { name: 'Close the context panel' }).click()
   await expect(askTab).toHaveCount(0)
 
   // Adding a line here does not cover the diff again: the chip waits in the draft.
   await addLine(window, 18, 'Rounding?')
   await expect(askTab).toHaveCount(0)
-  await window.locator('header button[aria-label="AI panel"]').click()
+  await window.locator('header button[aria-label="Context panel"]').click()
   await expect(composer(window).getByTestId('chat-chip')).toHaveCount(1)
   await expect(composer(window).getByTestId('chat-chip')).toContainText('Rounding?')
   await attachScreenshot(window, testInfo, 'chat-narrow')

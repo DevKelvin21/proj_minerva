@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Icon } from '../ui/Icon'
@@ -10,9 +10,8 @@ import type {
   PullRequestDetail,
 } from '../../../../shared/types'
 import { shortRef } from '../../../../shared/scm'
-import { useMergeOptions } from '../../hooks/use-merge-options'
-import { describeMergeError, initialStrategy, type MergeFailure } from '../../lib/merge'
-import { useAppStore } from '../../stores/app-store'
+import { defaultMergeChoice, type MergeChoice, type MergeFailure } from '../../lib/merge'
+import type { MergeBusy, MergeNoticeState } from '../../hooks/use-merge-control'
 import { Avatar } from '../ui/Avatar'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
@@ -20,16 +19,9 @@ import { Callout } from '../ui/Callout'
 import { Checkbox, Radio } from '../ui/Checkbox'
 import { Spinner } from '../ui/Spinner'
 
-interface MergeControlProps {
-  pr: PullRequestDetail
-  /** Narrow bar: the trigger shows its icon only. */
-  compact: boolean
-}
-
-type Busy = 'merge' | 'autoOn' | 'autoOff' | null
-
-/** What the control says after a write that changed the PR. */
-type Notice = { kind: 'merged'; branchDeleteFailed: boolean } | { kind: 'completing' }
+type Busy = MergeBusy
+type Choice = MergeChoice
+const defaultChoice = defaultMergeChoice
 
 /** Blockers the reviewer can't wait out: shown as errors, the rest as warnings. */
 const HARD_BLOCKERS: ReadonlySet<MergeBlocker> = new Set([
@@ -40,231 +32,42 @@ const HARD_BLOCKERS: ReadonlySet<MergeBlocker> = new Set([
 ])
 
 /**
- * The Merge control at the end of the PR bar: a split button (merge now with
- * the preselected options / open the options) and a popover with the
- * strategy, branch deletion, work items and auto-complete (Azure DevOps) or
- * auto-merge (GitHub). Every write goes through main, which re-checks the PR
- * and asks with a native dialog; this control never writes on its own.
- *
- * Remounted per PR by `PrHeader` (`key`), so no state leaks to another PR.
+ * What the review header says after a merge write went through: "Merged"
+ * (and when the branch could not be deleted), or "Completing…" while Azure
+ * DevOps finishes the merge on its own.
  */
-export function MergeControl({ pr, compact }: MergeControlProps): React.JSX.Element | null {
+export function MergeNotice({ notice }: { notice: MergeNoticeState }): React.JSX.Element {
   const { t } = useTranslation()
-  const isOpen = pr.state === 'open'
-  const { options, loading, error, reload } = useMergeOptions(pr.repo, pr.number, pr.headSha, isOpen)
-  const [popoverOpen, setPopoverOpen] = useState(false)
-  const [busy, setBusy] = useState<Busy>(null)
-  const [failure, setFailure] = useState<MergeFailure | null>(null)
-  const [notice, setNotice] = useState<Notice | null>(null)
-  const bumpScmData = useAppStore((s) => s.bumpScmData)
-  const replaceSelectedPr = useAppStore((s) => s.replaceSelectedPr)
-  const wrapperRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const popoverId = useId()
-  const azure = pr.repo.provider === 'azure'
-
-  // Outside click and Escape close the popover (focus back on the trigger for Escape).
-  useEffect(() => {
-    if (!popoverOpen) return
-    const onPointerDown = (event: PointerEvent): void => {
-      if (!wrapperRef.current?.contains(event.target as Node)) setPopoverOpen(false)
-    }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return
-      setPopoverOpen(false)
-      triggerRef.current?.focus()
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [popoverOpen])
-
-  if (!isOpen) {
-    if (!notice || notice.kind !== 'merged') return null
+  if (notice.kind === 'completing') {
     return (
-      <span role="status" className="flex shrink-0 items-center gap-1.5 text-xs" data-testid="merge-notice">
-        <Badge tone="merged">{t('prDetail.merge.merged')}</Badge>
-        {notice.branchDeleteFailed && (
-          <span className="text-warning">{t('prDetail.merge.branchNotDeleted')}</span>
-        )}
+      <span role="status" className="flex shrink-0 items-center gap-1.5 text-xs text-muted">
+        <Spinner size="xs" />
+        {t('prDetail.merge.completing')}
       </span>
     )
   }
-
-  function openPopover(): void {
-    setPopoverOpen(true)
-    reload()
-  }
-
-  async function run(kind: Exclude<Busy, null>, choice: Choice | null): Promise<void> {
-    setBusy(kind)
-    setFailure(null)
-    try {
-      if (kind === 'merge' && choice) {
-        const result = await window.minerva.scm.merge({
-          repo: pr.repo,
-          number: pr.number,
-          expectedHeadSha: pr.headSha,
-          ...choice,
-        })
-        if (result.outcome === 'cancelled') return
-        setPopoverOpen(false)
-        setNotice(
-          result.outcome === 'merged'
-            ? { kind: 'merged', branchDeleteFailed: result.branchDeleteFailed === true }
-            : { kind: 'completing' },
-        )
-        replaceSelectedPr(result.pr)
-      } else {
-        const result =
-          kind === 'autoOn' && choice
-            ? await window.minerva.scm.setAutoMerge({
-                repo: pr.repo,
-                number: pr.number,
-                enable: true,
-                expectedHeadSha: pr.headSha,
-                ...choice,
-              })
-            : await window.minerva.scm.setAutoMerge({ repo: pr.repo, number: pr.number, enable: false })
-        if (result.outcome === 'cancelled') return
-        // The trigger now says the new state; the popover has done its job.
-        setPopoverOpen(false)
-        replaceSelectedPr(result.pr)
-      }
-      bumpScmData()
-    } catch (err: unknown) {
-      const described = describeMergeError(err)
-      setFailure(described)
-      setPopoverOpen(true)
-      if (described.shouldRefresh) bumpScmData()
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const readyChoice = options ? defaultChoice(options) : null
-  // The main half merges right away (main still asks) only when nothing blocks it.
-  const canQuickMerge =
-    options !== null && options.blocker === null && readyChoice !== null && busy === null
-  const mergeLabel = azure ? t('prDetail.merge.complete') : t('prDetail.merge.merge')
-
-  const trigger = pr.autoComplete ? (
-    <Button
-      ref={triggerRef}
-      variant="secondary"
-      className="border-accent/60 text-accent"
-      aria-haspopup="dialog"
-      aria-expanded={popoverOpen}
-      aria-controls={popoverOpen ? popoverId : undefined}
-      onClick={() => (popoverOpen ? setPopoverOpen(false) : openPopover())}
-      data-testid="merge-trigger"
-      icon={<Icon icon={icons.autoMerge} size="sm" />}
-      aria-label={compact ? autoMergeOnLabel(t, azure, pr.autoComplete.strategy) : undefined}
-      title={autoMergeOnLabel(t, azure, pr.autoComplete.strategy)}
-    >
-      {!compact && autoMergeOnLabel(t, azure, pr.autoComplete.strategy)}
-      <Icon icon={icons.dropdown} size="sm" />
-    </Button>
-  ) : (
-    <div className="flex shrink-0 items-stretch" role="group" aria-label={mergeLabel}>
-      <Button
-        variant="primary"
-        className="rounded-r-none"
-        disabled={busy !== null}
-        onClick={() => {
-          if (canQuickMerge && readyChoice) void run('merge', readyChoice)
-          else openPopover()
-        }}
-        data-testid="merge-primary"
-        icon={busy === 'merge' ? <Spinner size="xs" /> : <Icon icon={icons.merge} size="sm" />}
-        aria-label={compact ? mergeLabel : undefined}
-        title={
-          canQuickMerge && readyChoice
-            ? t('prDetail.merge.quickTitle', {
-                strategy: t(`prDetail.merge.strategy.${readyChoice.strategy}`),
-              })
-            : mergeLabel
-        }
-      >
-        {!compact && mergeLabel}
-      </Button>
-      <Button
-        ref={triggerRef}
-        variant="primary"
-        className="rounded-l-none border-l border-accent-fg/25 px-1.5"
-        aria-label={t('prDetail.merge.options')}
-        title={t('prDetail.merge.options')}
-        aria-haspopup="dialog"
-        aria-expanded={popoverOpen}
-        aria-controls={popoverOpen ? popoverId : undefined}
-        onClick={() => (popoverOpen ? setPopoverOpen(false) : openPopover())}
-        data-testid="merge-trigger"
-      >
-        <Icon icon={icons.dropdown} size="sm" />
-      </Button>
-    </div>
-  )
-
   return (
-    <div ref={wrapperRef} className="relative shrink-0" data-no-drag>
-      {notice?.kind === 'completing' ? (
-        <span role="status" className="flex items-center gap-1.5 text-xs text-muted">
-          <Spinner size="xs" />
-          {t('prDetail.merge.completing')}
-        </span>
-      ) : (
-        trigger
+    <span role="status" className="flex shrink-0 items-center gap-1.5 text-xs" data-testid="merge-notice">
+      <Badge tone="merged">{t('prDetail.merge.merged')}</Badge>
+      {notice.branchDeleteFailed && (
+        <span className="text-warning">{t('prDetail.merge.branchNotDeleted')}</span>
       )}
-      {popoverOpen && (
-        <div
-          id={popoverId}
-          role="dialog"
-          aria-label={azure ? t('prDetail.merge.titleComplete', { number: pr.number }) : t('prDetail.merge.title', { number: pr.number })}
-          className="absolute right-0 z-30 mt-2 flex max-h-[75vh] w-[23rem] max-w-[calc(100vw-2rem)] flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-panel p-4 text-left shadow-2xl"
-          data-testid="merge-popover"
-        >
-          <MergePanel
-            // Remounted when the options of another head arrive: the choices restart from them.
-            key={options?.headSha ?? 'loading'}
-            pr={pr}
-            options={options}
-            loading={loading}
-            error={error}
-            busy={busy}
-            failure={failure}
-            onRetry={reload}
-            onMerge={(choice) => void run('merge', choice)}
-            onAutoOn={(choice) => void run('autoOn', choice)}
-            onAutoOff={() => void run('autoOff', null)}
-          />
-        </div>
-      )}
-    </div>
+    </span>
   )
 }
 
-interface Choice {
-  strategy: MergeStrategy
-  deleteSourceBranch: boolean
-  transitionWorkItems: boolean
-}
-
-/** What the main half of the split button uses: the auto-complete's options, else the repository defaults. */
-function defaultChoice(options: MergeOptions): Choice | null {
-  const strategy = initialStrategy(options)
-  if (!strategy) return null
-  return {
-    strategy,
-    deleteSourceBranch:
-      options.deleteSourceBranch === 'option' && (options.current?.deleteSourceBranch ?? false),
-    transitionWorkItems:
-      options.workItems !== null && options.workItems > 0
-        ? (options.current?.transitionWorkItems ?? true)
-        : false,
-  }
+/** "Auto-merge · Squash" / "Auto-complete": the auto-merge set on the PR, in the header. */
+export function AutoMergeBadge({ pr }: { pr: PullRequestDetail }): React.JSX.Element | null {
+  const { t } = useTranslation()
+  if (!pr.autoComplete || pr.state !== 'open') return null
+  const label = autoMergeOnLabel(t, pr.repo.provider === 'azure', pr.autoComplete.strategy)
+  return (
+    <span data-testid="auto-merge-badge" title={label} className="flex min-w-0 shrink items-center">
+      <Badge tone="accent" icon={<Icon icon={icons.autoMerge} size="xs" />} className="max-w-full">
+        <span className="truncate">{label}</span>
+      </Badge>
+    </span>
+  )
 }
 
 function autoMergeOnLabel(
@@ -289,7 +92,15 @@ interface MergePanelProps {
   onAutoOff: () => void
 }
 
-function MergePanel({
+/**
+ * The Merge options of an open PR (mounted in the review header's "Submit
+ * review" popover, under the review form): readiness or the blocker, the
+ * auto-complete / auto-merge set now, the strategy, branch deletion and work
+ * items, and the writes (merge now, set or cancel auto-merge). The state and
+ * the writes live in `useMergeControl`; main re-checks the PR and asks with a
+ * native dialog before every write.
+ */
+export function MergePanel({
   pr,
   options,
   loading,

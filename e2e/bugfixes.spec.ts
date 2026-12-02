@@ -1,4 +1,4 @@
-import { test, expect, attachScreenshot, openAnalysisTab } from './fixtures'
+import { test, expect, attachScreenshot, openAnalysisTab, showReviewView } from './fixtures'
 
 /**
  * Port de scripts/smoke-bugfixes.mjs (regresiones de 2026-07-06), triado:
@@ -12,10 +12,7 @@ import { test, expect, attachScreenshot, openAnalysisTab } from './fixtures'
 
 test('descripción y comentarios del PR renderizan Markdown (no crudo)', async ({ window }) => {
   await window.getByText('Add POST /carts/:id/apply-coupon').first().click()
-  await window
-    .getByRole('tablist', { name: 'Pull request views' })
-    .getByRole('tab', { name: /^Conversation/ })
-    .click()
+  await showReviewView(window, 'conversation')
 
   // Descripción: h2 reales dentro del article, sin "##" crudos.
   const article = window.locator('article').first()
@@ -50,13 +47,14 @@ test('snippet: Copiar y Expandir separados y cliqueables; CSP img-src sana', asy
 
   await window.getByText('Add POST /carts/:id/apply-coupon').first().click()
   await openAnalysisTab(window)
-  await window.getByRole('button', { name: 'Analyze PR' }).click()
+  await window.getByTestId('didactic-placeholder').getByRole('button', { name: 'Analyze PR' }).click()
   await expect(window.getByRole('button', { name: /Re-?analyze/i })).toBeEnabled({
     timeout: 90_000,
   })
 
   // Bug 1: los botones del header del snippet no se superponen y el centro de
   // cada uno responde a su propio botón (elementFromPoint).
+  await showReviewView(window, 'endpoints')
   const expand = window.locator('button[aria-label="Expand snippet"]').first()
   await expand.scrollIntoViewIfNeeded()
   const buttons = await expand.evaluate((expandEl) => {

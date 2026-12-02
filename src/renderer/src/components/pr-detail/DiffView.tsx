@@ -16,6 +16,7 @@ import {
   buildDiffSections,
   classifyAnchor,
   expandRange,
+  type DiffSection,
   type HiddenGap,
   type LineRange,
 } from '../../lib/expand-context'
@@ -31,7 +32,7 @@ import { useThreadActions } from '../../hooks/thread-actions'
 import { SPLIT_DIFF_MIN_WIDTH } from '../../lib/layout'
 import { noPatchMessage } from '../../lib/scm-labels'
 import { useLineHighlights } from '../../hooks/use-line-highlights'
-import type { LayerFocus } from '../../lib/walkthrough'
+import { layerHunks, type LayerFocus } from '../../lib/walkthrough'
 import { sameDiffViewProps } from './diff-view-memo'
 import { DiffToolbar } from './DiffToolbar'
 import { SplitDiff } from './SplitDiff'
@@ -70,21 +71,18 @@ interface DiffViewProps {
   threads: CommentThread[]
   reloadThreads: () => Promise<CommentThread[]>
   /**
-   * Only when the file tree is a drawer (F16/T85): "N files" button in the
-   * toolbar. `onToggle` must always do the same thing (toggle the drawer):
-   * the memo compares only `open` and `count`, so a fresh closure per render
-   * does not re-render the diff.
-   */
-  fileTreeToggle?: { open: boolean; count: number; onToggle: () => void }
-  /**
-   * Active walkthrough layer in THIS file (Files tab in layers mode): its
-   * lines get a marker and the diff scrolls to the first one. `token` bumps
-   * every time the reviewer picks a layer or file again, so re-picking the
-   * same layer scrolls again.
+   * Walkthrough layer on screen in THIS file (the layer view): its lines get
+   * a marker and the diff scrolls to the first one. `token` bumps every time
+   * the reviewer picks a layer or file again, so re-picking the same layer
+   * scrolls again.
    */
   layerFocus?: LayerFocus & { token: number }
-  /** Rendered between the toolbar and the diff (the layer context bar). */
-  banner?: React.ReactNode
+  /**
+   * With `layerFocus`: show only the lines the layer covers (plus a little
+   * context, `layerHunks`) instead of the whole file's diff. A whole-file
+   * reference (no ranges) shows everything either way.
+   */
+  linesOnly?: boolean
 }
 
 /**
@@ -104,8 +102,8 @@ interface DiffViewProps {
  *
  * Mounted with `key={file.path}`: expanded ranges and hidden threads reset per file.
  *
- * Memoized (`sameDiffViewProps`): the Files tab re-renders on every analysis
- * progress push (its walkthrough hook) and on every pixel of a panel drag,
+ * Memoized (`sameDiffViewProps`): the review re-renders on every analysis
+ * progress push (the shared analysis) and on every pixel of a panel drag,
  * and re-rendering a 4,000-line diff each time froze the window
  * (docs/perf-2026-12.md).
  */
@@ -119,9 +117,8 @@ export const DiffView = memo(function DiffView({
   number,
   threads,
   reloadThreads,
-  fileTreeToggle,
   layerFocus,
-  banner,
+  linesOnly = false,
 }: DiffViewProps): React.JSX.Element {
   const { t } = useTranslation()
   const actions = useThreadActions()
@@ -134,6 +131,19 @@ export const DiffView = memo(function DiffView({
   const effectiveMode: DiffViewMode = mode === 'split' && splitTooNarrow ? 'inline' : mode
   const hunks = useMemo(() => parsePatch(file.patch ?? ''), [file.patch])
   const { getTokens } = useLineHighlights(file.path, file.patch)
+  // The layer view's "only the lines this layer covers": the hunks cut down
+  // to the layer's lines. `layerFocus` is a fresh object per parent render,
+  // so the cut is keyed on its keys' content.
+  const layerKeys = layerFocus?.keys ?? EMPTY_KEYS
+  const onlyKeysSignature = linesOnly && layerKeys.size > 0 ? [...layerKeys].join('|') : ''
+  const onlyKeys = useMemo(
+    () => (onlyKeysSignature === '' ? null : new Set(onlyKeysSignature.split('|'))),
+    [onlyKeysSignature],
+  )
+  const shownHunks = useMemo(
+    () => (onlyKeys ? layerHunks(hunks, onlyKeys) : hunks),
+    [hunks, onlyKeys],
+  )
 
   const [userRanges, setUserRanges] = useState<LineRange[]>([])
   const [wantContent, setWantContent] = useState(false)
@@ -159,13 +169,16 @@ export const DiffView = memo(function DiffView({
   const byPosition = useMemo(() => indexLineThreads(threads, file.path), [threads, file.path])
 
   const hasDiff = !file.isBinary && Boolean(file.patch) && hunks.length > 0
-  const canExpand = hasDiff && file.status !== 'removed'
+  // Cut down to a layer's lines, the gaps between pieces hold changed lines:
+  // revealing them from the head file would show them as unchanged.
+  const canExpand = hasDiff && file.status !== 'removed' && onlyKeys === null
   const threadsInHiddenLines = useMemo(
     () =>
+      canExpand &&
       lineThreads.some(
         (t) => classifyAnchor(hunks, t.line!, threadSide(t), null).placement === 'gap',
       ),
-    [lineThreads, hunks],
+    [canExpand, lineThreads, hunks],
   )
   const head = useFileLines(
     canExpand && (wantContent || threadsInHiddenLines)
@@ -177,7 +190,15 @@ export const DiffView = memo(function DiffView({
   const headLines =
     file.status === 'removed' ? NO_HEAD_LINES : head.status === 'ready' ? head.lines : null
 
-  const sections = useMemo(() => {
+  const sections = useMemo((): DiffSection[] => {
+    if (onlyKeys) {
+      return shownHunks.map((hunk, index) => ({
+        type: 'hunk',
+        key: 'layer-' + index,
+        hunkIndex: index,
+        hunk,
+      }))
+    }
     const auto = headLines
       ? autoRevealRanges(
           hunks,
@@ -186,7 +207,7 @@ export const DiffView = memo(function DiffView({
         )
       : []
     return buildDiffSections(hunks, headLines, [...userRanges, ...auto])
-  }, [hunks, headLines, lineThreads, userRanges])
+  }, [onlyKeys, shownHunks, hunks, headLines, lineThreads, userRanges])
 
   const visibleKeys = useMemo(() => {
     const keys = new Set<string>()
@@ -202,9 +223,14 @@ export const DiffView = memo(function DiffView({
     return keys
   }, [sections])
 
+  // Showing only a layer's lines, the threads elsewhere in the file belong to
+  // the whole-file view, not above this one; file-level threads stay.
   const unplaced = useMemo(
-    () => unplacedThreads(fileThreads, visibleKeys),
-    [fileThreads, visibleKeys],
+    () =>
+      unplacedThreads(fileThreads, visibleKeys).filter(
+        (thread) => onlyKeys === null || thread.line === undefined,
+      ),
+    [fileThreads, visibleKeys, onlyKeys],
   )
   const placingThreads = head.status === 'loading'
 
@@ -384,11 +410,11 @@ export const DiffView = memo(function DiffView({
 
   const bodyProps = {
     sections,
-    hunkCount: hunks.length,
+    hunkCount: shownHunks.length,
     wordWrap,
     getTokens,
     threads: model,
-    layerKeys: layerFocus?.keys ?? EMPTY_KEYS,
+    layerKeys,
     expander: {
       loading: head.status === 'loading',
       error:
@@ -413,10 +439,8 @@ export const DiffView = memo(function DiffView({
         wordWrap={wordWrap}
         onToggleWordWrap={onToggleWordWrap}
         splitTooNarrow={splitTooNarrow}
-        fileTreeToggle={fileTreeToggle}
         compact={widthClass?.compact ?? false}
       />
-      {banner}
 
       <div ref={scrollRef} className="flex-1 overflow-auto" data-testid="diff-scroll">
         {!hasDiff ? (

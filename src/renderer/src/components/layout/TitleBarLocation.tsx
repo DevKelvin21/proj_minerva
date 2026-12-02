@@ -7,16 +7,8 @@ import { useAppStore } from '../../stores/app-store'
 import { useDashboard, useViewerIdentity } from '../../hooks/use-dashboard'
 import { useDashboardStore } from '../../stores/dashboard-store'
 import { buildFeatureGroups } from '../../lib/dashboard'
-import { Badge, type BadgeTone } from '../ui/Badge'
 import { BrandMark } from '../ui/BrandMark'
 import { ScmProviderIcon } from '../ui/ScmProviderIcon'
-
-const STATE_TONE: Record<'open' | 'draft' | 'merged' | 'closed', BadgeTone> = {
-  open: 'success',
-  draft: 'neutral',
-  merged: 'merged',
-  closed: 'danger',
-}
 
 /** Last segment of a repo's full name: "orders-api" for "contoso/Platform/orders-api". */
 function shortRepoName(fullName: string): string {
@@ -24,11 +16,12 @@ function shortRepoName(fullName: string): string {
 }
 
 /**
- * "Where you are" in the title bar. On the review: "repo › #n Title [state]";
- * the first crumb goes back to the dashboard page the PR belongs to (the
- * feature page when the PR was opened from one of its groups, else its repo
- * page), and the title opens the command palette to switch PR. On home: the
- * app's name (the home pages carry their own trail under the bar).
+ * "Where you are" in the title bar. On the review: "repo › #n" (the review
+ * header right under the bar carries the title and the state); the first
+ * crumb goes back to the dashboard page the PR belongs to (the feature page
+ * when the PR was opened from one of its groups, else its repo page), and
+ * "#n" opens the command palette to switch PR. On home: the app's name (the
+ * home pages carry their own trail under the bar).
  */
 export function TitleBarLocation({ compact }: { compact: boolean }): React.JSX.Element {
   const mainView = useAppStore((s) => s.mainView)
@@ -86,8 +79,6 @@ function ReviewLocation({
     }
   }
 
-  const state = pr.state === 'open' && pr.isDraft ? 'draft' : pr.state
-
   return (
     <nav
       aria-label={t('review.breadcrumbAriaLabel')}
@@ -112,15 +103,9 @@ function ReviewLocation({
         onClick={openPalette}
         title={t('layout.titleBar.switchPr', { title: pr.title })}
         aria-current="page"
-        className="flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-text transition-colors duration-150 hover:bg-border/60"
+        className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-text transition-colors duration-150 hover:bg-border/60"
       >
-        <span className="shrink-0 font-mono text-muted">#{pr.number}</span>
-        <span className="min-w-0 truncate font-semibold">{pr.title}</span>
-        {!compact && (
-          <Badge tone={STATE_TONE[state]} size="sm">
-            {t(`prList.state.${state}`)}
-          </Badge>
-        )}
+        <span className="font-mono font-semibold">#{pr.number}</span>
         <Icon icon={icons.dropdown} size="sm" className="shrink-0 text-muted" />
       </button>
     </nav>

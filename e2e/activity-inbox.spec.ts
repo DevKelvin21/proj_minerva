@@ -72,21 +72,25 @@ test('a new line comment lands in the Inbox and opens the review at its line', a
   await attachScreenshot(window, testInfo, 'inbox-unread')
 
   await incoming(window).click()
-  await expect(window.locator('header:has(h1)')).toContainText('#482')
-  await expect(
-    window
-      .getByRole('tablist', { name: 'Pull request views' })
-      .getByRole('tab', { name: /^Files/ }),
-  ).toHaveAttribute('aria-selected', 'true')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#482')
+  await expect(window.getByTestId('review-center')).toHaveAttribute('data-view', 'file')
   const thread = window.locator('#thread-thread-482-incoming')
   await expect(thread).toBeInViewport()
   await expect(thread).toContainText('Should this retry on 409')
 
-  // Read: no badge, the row stays (in the list's seen tone) and the header says so.
+  // The review folds the sidebar to its rail; its Inbox button brings the list back.
+  await expect(aside(window)).toHaveCount(0)
+  await window.getByTestId('sidebar-rail').getByRole('button', { name: /^Inbox/ }).click()
+  await expect(inbox(window)).toBeVisible()
+
+  // Read: no badge; a fresh Inbox lists it under All, in the list's seen tone.
   await expect(badge(window)).toHaveCount(0)
+  await expect(incoming(window)).toHaveCount(0)
+  await inbox(window).getByRole('tab', { name: 'All' }).click()
   await expect(incoming(window)).toHaveAttribute('data-read', 'true')
   // Its PR is the one open in the review: the row is marked current, like the PR list's.
   await expect(incoming(window)).toHaveAttribute('aria-current', 'true')
+  await inbox(window).getByRole('tab', { name: /^Unread/ }).click()
   await expect(inbox(window)).toContainText('All caught up')
   await attachScreenshot(window, testInfo, 'inbox-opened-at-line')
 })
@@ -100,11 +104,10 @@ test('with the PR already open, the inbox refetches its threads to land on the n
     .getByRole('button', { name: /apply-coupon/ })
     .first()
     .click()
-  await expect(window.locator('header:has(h1)')).toContainText('#482')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#482')
 
-  await viewSwitch(window)
-    .getByRole('button', { name: /^Inbox/ })
-    .click()
+  // The review sits the sidebar on its rail: its Inbox button unfolds it on the Inbox.
+  await window.getByTestId('sidebar-rail').getByRole('button', { name: /^Inbox/ }).click()
   await expect(badge(window)).toHaveText('1', { timeout: 30_000 })
   await incoming(window).click()
   const thread = window.locator('#thread-thread-482-incoming')
@@ -271,7 +274,7 @@ base(
       await attachScreenshot(window, testInfo, 'inbox-vote')
 
       await row.click()
-      await expect(window.locator('header:has(h1)')).toContainText('#482')
+      await expect(window.getByTestId('review-breadcrumb')).toContainText('#482')
       await expect(badge(window)).toHaveCount(0)
     } finally {
       await closeMinerva(app)

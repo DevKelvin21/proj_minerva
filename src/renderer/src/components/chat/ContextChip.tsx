@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import type { ChatContextItem } from '../../../../shared/chat'
 import { contextItemAuthor, contextItemLocation, diffSide } from '../../lib/chat-context'
 import { useAppStore } from '../../stores/app-store'
-import { widthTier } from '../../lib/layout'
 import { Badge } from '../ui/Badge'
 import { IconButton } from '../ui/IconButton'
 
@@ -23,9 +22,9 @@ function preview(item: ChatContextItem): string {
 /**
  * A context item as a chip (composer and sent user messages): what it points
  * at and a one-line preview. A PR-level thread reads "General comment ·
- * author". Clicking the location jumps to that line or thread (Files tab; a
- * general comment in the Conversation tab); on the narrowest tier the panel
- * (an overlay there) closes so the review shows.
+ * author". Clicking the location jumps to that line or thread (the file view;
+ * a general comment in the Conversation); on the narrow tiers the panel
+ * (a drawer there) closes so the review shows.
  */
 export function ContextChip({ item, onRemove }: ContextChipProps): React.JSX.Element {
   const { t } = useTranslation()
@@ -49,7 +48,7 @@ export function ContextChip({ item, onRemove }: ContextChipProps): React.JSX.Ele
     if (item.kind === 'line') app.jumpToLine(item.path, diffSide(item.side), item.line)
     else if (item.path === undefined) app.openConversationThread(item.threadId)
     else app.openLineThread(item.path, item.startLine ?? 0, item.threadId)
-    if (widthTier(window.innerWidth) === 'sm' && app.didacticPanelOpen) app.toggleDidacticPanel()
+    app.closeContextDrawer()
   }
 
   return (

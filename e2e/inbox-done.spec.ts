@@ -62,6 +62,12 @@ test('Unread by default: read rows stay until you leave, All keeps them, Clear r
   window,
 }, testInfo) => {
   await setViewport(window, 1600, 1000)
+  // A review sits the sidebar on its rail unless it was unfolded while reviewing (this
+  // session): unfold it once, so opening a row keeps the Inbox on screen.
+  await aside(window).getByText('Fix cart rounding').first().click()
+  await window.getByTestId('sidebar-toggle').click()
+  await expect(aside(window)).toBeVisible()
+  await window.getByTestId('home-button').click()
   await openInbox(window)
   await expect(unreadTab(window)).toHaveAttribute('aria-selected', 'true')
   await expect(unreadTab(window)).toHaveAccessibleName('Unread: 2')
@@ -77,7 +83,7 @@ test('Unread by default: read rows stay until you leave, All keeps them, Clear r
 
   // Opened while Unread is showing: it stays, dimmed, so the list does not jump.
   await comment(window).click()
-  await expect(window.locator('header:has(h1)')).toContainText('#482')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#482')
   await expect(comment(window)).toHaveAttribute('data-read', 'true')
   await expect(rows(window)).toHaveCount(2)
   await expect(badge(window)).toHaveText('1')

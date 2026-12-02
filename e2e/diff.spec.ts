@@ -1,4 +1,4 @@
-import { test, expect, attachScreenshot, setViewport } from './fixtures'
+import { test, expect, attachScreenshot, setViewport, pickDiffView, showFiles, showReviewView } from './fixtures'
 import type { Locator } from '@playwright/test'
 
 /**
@@ -8,7 +8,7 @@ import type { Locator } from '@playwright/test'
 
 test('vista de diff del PR #201: árbol, hunks, toggles y renamed', async ({ window }, testInfo) => {
   await window.getByText('Refactor checkout state machine').first().click()
-  await window.getByText('Files').first().click()
+  await showFiles(window)
 
   // Archivos del PR listados y diff con separadores de hunk.
   await expect(window.getByText(/checkout-validation|checkout-state/).first()).toBeVisible()
@@ -19,12 +19,12 @@ test('vista de diff del PR #201: árbol, hunks, toggles y renamed', async ({ win
   await expect(body).toContainText(/\+\d+/)
   await expect(body).toContainText(/-\d+/)
 
-  // Toggle a vista inline (botón por title/aria-label, como la suite legacy).
-  await window.locator('[title*="nline"], [aria-label*="nline"]').first().click()
+  // Vista unificada, desde el menú View del encabezado del archivo.
+  await pickDiffView(window, 'Unified view')
   await expect(window.getByText('@@').first()).toBeVisible()
 
   // Toggle word wrap.
-  await window.locator('[title*="rap"], [aria-label*="rap"]').first().click()
+  await pickDiffView(window, 'Wrap lines')
 
   await attachScreenshot(window, testInfo, 'diff-201')
 
@@ -38,11 +38,10 @@ test('diff gutter: one action group per row, one Tab stop, one insert shape', as
 }, testInfo) => {
   await setViewport(window, 1600, 1000)
   await window.getByText('Add POST /carts/:id/apply-coupon').first().click()
+  await showReviewView(window, 'conversation')
   await window.locator('[role="link"]', { hasText: /coupon-service\.ts:\d+/ }).first().click()
   await expect(window.locator('[data-thread-id="thread-482-1"]')).toBeVisible()
-  const inlineToggle = window.getByRole('button', { name: 'Inline view' })
-  await inlineToggle.click()
-  await expect(inlineToggle).toHaveAttribute('aria-pressed', 'true')
+  await pickDiffView(window, 'Unified view')
 
   // Hover reveals the row's group: Comment + Add to chat, ONE Tab stop.
   const group = window.getByRole('group', { name: 'Line 12 actions' }).first()
@@ -117,9 +116,7 @@ test('diff gutter: one action group per row, one Tab stop, one insert shape', as
   await expect(composer18).toHaveCount(0)
 
   // Split: the same group, on the new side.
-  const splitToggle = window.getByRole('button', { name: 'Split view' })
-  await splitToggle.click()
-  await expect(splitToggle).toHaveAttribute('aria-pressed', 'true')
+  await pickDiffView(window, 'Split view')
   const split12 = window.getByRole('group', { name: 'Line 12 actions' }).first()
   await window.locator('[data-new-line="12"]').first().hover()
   await expect(split12.getByRole('button', { name: 'Add a comment on this line' })).toHaveCSS(

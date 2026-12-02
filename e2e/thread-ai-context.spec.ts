@@ -1,4 +1,4 @@
-import { test, expect, attachScreenshot, setViewport } from './fixtures'
+import { test, expect, attachScreenshot, setViewport, openPrFromList, showReviewView } from './fixtures'
 import type { Locator, Page } from './fixtures'
 
 /**
@@ -19,9 +19,6 @@ const PR_470 = 'Add rate limiting middleware to public endpoints'
 const ADD = 'Add this thread to the AI chat'
 const REMOVE = 'Remove this thread from the AI chat'
 
-const aside = (page: Page) => page.locator('aside')
-const tab = (page: Page, name: RegExp) =>
-  page.getByRole('tablist', { name: 'Pull request views' }).getByRole('tab', { name })
 const card = (page: Page, threadId: string) =>
   page.locator('[data-thread-id="' + threadId + '"]').first()
 const toggle = (thread: Locator) => thread.getByTestId('thread-chat-toggle')
@@ -31,7 +28,7 @@ const count = (page: Page) => composer(page).getByTestId('chat-context-count')
 const transcript = (page: Page) => page.getByTestId('chat-transcript')
 
 async function openPr(page: Page, title: string): Promise<void> {
-  await aside(page).getByText(title).first().click()
+  await openPrFromList(page, title)
   await expect(page.getByRole('heading', { name: title }).first()).toBeVisible()
 }
 
@@ -62,7 +59,7 @@ test('a general thread from Conversation and a line thread from Comments: chips,
 }, testInfo) => {
   await setViewport(window, 1600, 1000)
   await openPr(window, PR_482)
-  await tab(window, /^Conversation/).click()
+  await showReviewView(window, 'conversation')
 
   // The general (PR-level) thread has the toggle too; the first add opens the Ask panel.
   const general = card(window, 'thread-482-2')
@@ -78,7 +75,7 @@ test('a general thread from Conversation and a line thread from Comments: chips,
   await expect(count(window)).toHaveText('1 of 10 context items')
 
   // The line thread, from the Comments tab; the general one shows as added there too.
-  await tab(window, /^Comments/).click()
+  await showReviewView(window, 'conversation')
   await expectInChat(card(window, 'thread-482-2'))
   const lineThread = card(window, 'thread-482-1')
   await lineThread.getByRole('button', { name: ADD }).click()
@@ -94,16 +91,16 @@ test('a general thread from Conversation and a line thread from Comments: chips,
   await attachScreenshot(window, testInfo, 'thread-ai-comments')
 
   // On means on everywhere: Conversation and the diff show both as added.
-  await tab(window, /^Conversation/).click()
+  await showReviewView(window, 'conversation')
   await expectInChat(card(window, 'thread-482-1'))
   await expectInChat(card(window, 'thread-482-2'))
   await chips(window).nth(1).getByRole('button', { name: 'Thread · coupon-service.ts:16', exact: true }).click()
-  await expect(tab(window, /^Files/)).toHaveAttribute('aria-selected', 'true')
+  await expect(window.getByTestId('review-center')).toHaveAttribute('data-view', 'file')
   await expectInChat(card(window, 'thread-482-1'))
 
   // The general chip jumps back to its card in the Conversation tab.
   await chips(window).first().getByRole('button', { name: 'General comment · dkumar', exact: true }).click()
-  await expect(tab(window, /^Conversation/)).toHaveAttribute('aria-selected', 'true')
+  await expect(window.getByTestId('review-center')).toHaveAttribute('data-view', 'conversation')
   await expect(card(window, 'thread-482-2')).toBeFocused()
 
   // The question reaches the (mock) AI with both items.
@@ -125,7 +122,7 @@ test('a general thread from Conversation and a line thread from Comments: chips,
     .getByRole('menu', { name: 'Use as…' })
     .getByRole('menuitem', { name: 'Use as reply to the general comment by dkumar' })
     .click()
-  await expect(tab(window, /^Conversation/)).toHaveAttribute('aria-selected', 'true')
+  await expect(window.getByTestId('review-center')).toHaveAttribute('data-view', 'conversation')
   await expect(
     card(window, 'thread-482-2').getByRole('textbox', { name: 'Reply to this thread' }),
   ).toHaveValue(/Mock answer with 2 context items/)
@@ -144,17 +141,17 @@ test('a full chat disables the toggle of threads not in it, and says why', async
 }, testInfo) => {
   await setViewport(window, 1600, 1000)
   await openPr(window, PR_482)
-  await tab(window, /^Comments/).click()
+  await showReviewView(window, 'conversation')
   await card(window, 'thread-482-1').getByRole('button', { name: ADD }).click()
   await expect(count(window)).toHaveText('1 of 10 context items')
 
   // Nine diff lines fill the chat.
   await window.locator('[role="link"]', { hasText: /coupon-service\.ts:16/ }).first().click()
-  await expect(tab(window, /^Files/)).toHaveAttribute('aria-selected', 'true')
+  await expect(window.getByTestId('review-center')).toHaveAttribute('data-view', 'file')
   for (const line of [3, 4, 5, 6, 9, 10, 11, 12, 13]) await addLine(window, line)
   await expect(count(window)).toHaveText('10 of 10 context items')
 
-  await tab(window, /^Conversation/).click()
+  await showReviewView(window, 'conversation')
   const general = card(window, 'thread-482-2')
   const blocked = general.getByRole('button', { name: ADD })
   await expect(blocked).toHaveAttribute('aria-disabled', 'true')
@@ -178,7 +175,7 @@ test('a full chat disables the toggle of threads not in it, and says why', async
 test('an outdated thread goes with its code as commented', async ({ window }) => {
   await setViewport(window, 1600, 1000)
   await openPr(window, PR_470)
-  await tab(window, /^Comments/).click()
+  await showReviewView(window, 'conversation')
   await card(window, 'thread-470-1').getByRole('button', { name: ADD }).click()
   await expect(chips(window).first()).toContainText('Thread · rate-limit.ts:8')
   await expect(chips(window).first()).toContainText('Outdated')

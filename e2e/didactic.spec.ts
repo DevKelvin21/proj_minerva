@@ -1,4 +1,13 @@
-import { test, expect, attachScreenshot, openInsightTab, openAnalysisTab, htmlDiagrams } from './fixtures'
+import {
+  test,
+  expect,
+  attachScreenshot,
+  openInsightTab,
+  openAnalysisTab,
+  htmlDiagrams,
+  showReviewView,
+  openPrFromList,
+} from './fixtures'
 import type { Page } from './fixtures'
 
 /**
@@ -18,7 +27,7 @@ import type { Page } from './fixtures'
 async function analyze(window: Page, prTitle: string): Promise<void> {
   await window.getByText(prTitle).first().click()
   await openAnalysisTab(window)
-  await window.getByRole('button', { name: 'Analyze PR' }).click()
+  await window.getByTestId('didactic-placeholder').getByRole('button', { name: 'Analyze PR' }).click()
   // Señal inequívoca de término (regla de la suite legacy): "Re-analizar"
   // solo existe con resultado y está deshabilitado mientras carga. NO esperar
   // por "Resumen": el placeholder ya dice "Resumen didáctico del cambio".
@@ -29,6 +38,7 @@ async function analyze(window: Page, prTitle: string): Promise<void> {
 
 const setupCard = (window: Page) =>
   window
+    .getByTestId('section-view')
     .locator('section')
     .filter({ has: window.locator('header', { hasText: 'How to run the app' }) })
 
@@ -37,9 +47,10 @@ test('PR #482: resumen, endpoint con snippet y diagrama C4', async ({ window }, 
 
   await expect(window.getByText('Summary').first()).toBeVisible()
 
-  // Overview tab: the "How to run the app" card (T20), new env vars and
+  // The Setup view: the "How to run the app" card (T20), new env vars and
   // copyable snippets. The env var check is strict against the fixture —
   // valid because the AI is ALWAYS mock here (MINERVA_MOCK_AI=1).
+  await showReviewView(window, 'setup')
   const card = setupCard(window)
   await expect(card).toBeVisible()
   await expect(card.getByText('COUPON_MAX_DISCOUNT_RATE').first()).toBeVisible()
@@ -56,7 +67,7 @@ test('PR #482: resumen, endpoint con snippet y diagrama C4', async ({ window }, 
   await openInsightTab(window, 'Architecture')
   const architecture = htmlDiagrams(window).first()
   await expect(architecture).toBeVisible()
-  await expect(architecture.contentFrame().locator('.node.new', { hasText: 'CouponService' })).toBeVisible()
+  await expect(architecture.contentFrame().locator('.node.is-new', { hasText: 'CouponService' })).toBeVisible()
   await expect(architecture.contentFrame().getByText('delegates validation')).toBeVisible()
   // Sandboxed without scripts, behind its own no-network CSP.
   await expect(architecture).toHaveAttribute('sandbox', 'allow-same-origin')
@@ -71,6 +82,7 @@ test('PR #479: esquema con diagrama ER y setup sin env vars', async ({ window },
 
   // Opposite case of T20: the setup section says explicitly that the PR
   // adds NO environment variables (it must never leave that out).
+  await showReviewView(window, 'setup')
   const card = setupCard(window)
   await expect(card).toBeVisible()
   await expect(card.getByText('adds or changes no environment variables')).toBeVisible()
@@ -98,7 +110,7 @@ test('PR #201: sección de arquitectura con diagrama', async ({ window }, testIn
 
 test('cambiar de PR resetea el panel al placeholder', async ({ window }) => {
   await analyze(window, 'Add POST /carts/:id/apply-coupon')
-  await window.getByText('Add dark mode toggle').first().click()
+  await openPrFromList(window, 'Add dark mode toggle')
   // El remount por key debe volver al placeholder con el botón de análisis.
-  await expect(window.getByRole('button', { name: 'Analyze PR' })).toBeVisible()
+  await expect(window.getByTestId('didactic-placeholder').getByRole('button', { name: 'Analyze PR' })).toBeVisible()
 })

@@ -591,3 +591,173 @@ describe('StreamSectionParser — diagram size cap', () => {
     expect(parser.finalize()).toEqual([{ kind: 'cloud', markdown: 'infra', diagrams: [] }])
   })
 })
+
+describe('StreamSectionParser — review points', () => {
+  const summaryWithPoints =
+    '@@@SECTION kind=summary\n' +
+    'Adds the apply-coupon endpoint.\n' +
+    '@@@POINT kind=check layer=1 at="src/services/coupon-service.ts:18"\n' +
+    '`discountRate` has no cap.\n' +
+    '@@@POINT kind=note layer=2\n' +
+    'Validation lives in the service,\n' +
+    'not in the handler.\n' +
+    '\n' +
+    'Trailing summary text.\n' +
+    '@@@SECTION kind=architecture\n' +
+    'x\n' +
+    '@@@HTML\n<p>d</p>\n@@@END_HTML\n'
+
+  const expectedSummary: DidacticSection = {
+    kind: 'summary',
+    markdown: 'Adds the apply-coupon endpoint.\nTrailing summary text.',
+    points: [
+      {
+        kind: 'check',
+        text: '`discountRate` has no cap.',
+        layer: 1,
+        path: 'src/services/coupon-service.ts',
+        line: 18,
+      },
+      { kind: 'note', text: 'Validation lives in the service, not in the handler.', layer: 2 },
+    ],
+  }
+
+  it('parses points with their text, layer and anchor onto the summary', () => {
+    const parser = new StreamSectionParser()
+    parser.push(summaryWithPoints)
+    expect(parser.finalize()[0]).toEqual(expectedSummary)
+  })
+
+  it('is the same however the stream is chunked', () => {
+    for (const n of [3, 17, 200, summaryWithPoints.length]) {
+      const chunked = new StreamSectionParser()
+      pushInChunks(chunked, summaryWithPoints, n)
+      expect(chunked.finalize()[0]).toEqual(expectedSummary)
+    }
+  })
+
+  it('shows points in drafts as soon as they have text, and grows the open one', () => {
+    const parser = new StreamSectionParser()
+    parser.push('@@@SECTION kind=summary\nIntro.\n@@@POINT kind=check\n')
+    expect(parser.snapshot()).toEqual([{ kind: 'summary', markdown: 'Intro.', streaming: true }])
+    parser.push('First half\n')
+    expect(parser.snapshot()).toEqual([
+      { kind: 'summary', markdown: 'Intro.', streaming: true, points: [{ kind: 'check', text: 'First half' }] },
+    ])
+    parser.push('second half.\n@@@SECTION kind=walkthrough\n')
+    const [summary] = parser.snapshot()
+    expect(summary).toEqual({
+      kind: 'summary',
+      markdown: 'Intro.',
+      points: [{ kind: 'check', text: 'First half second half.' }],
+    })
+  })
+
+  it('attaches points written after the summary to it, and takes text left on the marker line', () => {
+    const parser = new StreamSectionParser()
+    parser.push(
+      '@@@SECTION kind=summary\nS\n@@@SECTION kind=walkthrough\n' +
+        '@@@LAYER cohort="c" title="t" files="a.ts"\nlayer text\n' +
+        '@@@POINT kind=note at=a.ts:3 Inline text on the marker.\n' +
+        'more point text\n',
+    )
+    const [summary, walkthrough] = parser.finalize()
+    expect(summary).toEqual({
+      kind: 'summary',
+      markdown: 'S',
+      points: [{ kind: 'note', text: 'Inline text on the marker. more point text', path: 'a.ts', line: 3 }],
+    })
+    expect(walkthrough).toMatchObject({ cohorts: [{ layers: [{ markdown: 'layer text' }] }] })
+  })
+
+  it('drops malformed points and bad optional fields, never the analysis', () => {
+    const parser = new StreamSectionParser()
+    parser.push(
+      '@@@SECTION kind=summary\nS\n' +
+        '@@@POINT kind=bug\nunknown kind\n' +
+        '@@@POINT kind=check\n\n' + // no text at all
+        '@@@POINT kind=check layer=0 at="/etc/passwd:1"\nbad layer and absolute path\n' +
+        '@@@POINT kind=check layer=1000 at="../secret.ts:5"\nlayer too big, parent path\n' +
+        '@@@POINT kind=note at="src/a.ts:0"\nline zero\n' +
+        '@@@POINT kind=note at="https://evil.example/x:1"\nurl path\n' +
+        '@@@POINT kind=note layer=3 at="src/a.ts:12-40"\nrange keeps its start\n',
+    )
+    const [summary] = parser.finalize()
+    expect(summary).toEqual({
+      kind: 'summary',
+      markdown: 'S',
+      points: [
+        { kind: 'check', text: 'bad layer and absolute path' },
+        { kind: 'check', text: 'layer too big, parent path' },
+        { kind: 'note', text: 'line zero', path: 'src/a.ts' },
+        { kind: 'note', text: 'url path' },
+        { kind: 'note', text: 'range keeps its start', layer: 3, path: 'src/a.ts', line: 12 },
+      ],
+    })
+  })
+
+  it('caps the count and the text length, and strips control characters', () => {
+    const parser = new StreamSectionParser()
+    let text = '@@@SECTION kind=summary\nS\n'
+    for (let i = 1; i <= 30; i++) text += '@@@POINT kind=note\npoint ' + i + '\n'
+    parser.push(text)
+    const [summary] = parser.finalize()
+    if (summary.kind !== 'summary') throw new Error('expected a summary')
+    expect(summary.points).toHaveLength(8)
+    expect(summary.points?.[7].text).toBe('point 8')
+
+    const long = new StreamSectionParser()
+    long.push('@@@SECTION kind=summary\nS\n@@@POINT kind=check\n\u202e\u0007' + 'y'.repeat(2000) + '\n')
+    const [capped] = long.finalize()
+    if (capped.kind !== 'summary') throw new Error('expected a summary')
+    expect(capped.points?.[0].text.length).toBe(280)
+    expect(capped.points?.[0].text.endsWith('…')).toBe(true)
+    expect(capped.points?.[0].text).not.toContain('\u202e')
+    expect(capped.points?.[0].text).not.toContain('\u0007')
+    // The raw buffer stops growing too.
+    const huge = new StreamSectionParser()
+    huge.push('@@@SECTION kind=summary\nS\n@@@POINT kind=check\n')
+    for (let i = 0; i < 500; i++) huge.push('z'.repeat(100) + '\n')
+    const open = (huge as unknown as { openPoint: { text: string } }).openPoint
+    expect(open.text.length).toBeLessThan(1000)
+  })
+
+  it('keeps @@@POINT lines inside diagrams and snippets as content, and drops orphan ones', () => {
+    const parser = new StreamSectionParser()
+    parser.push(
+      '@@@POINT kind=check\norphan\n' +
+        '@@@SECTION kind=summary\nS\n' +
+        '@@@SECTION kind=architecture\nA\n@@@HTML\n@@@POINT kind=check\n@@@END_HTML\n' +
+        '@@@SECTION kind=setup\nB\n@@@SNIPPET label=x language=bash\n@@@POINT kind=note\n@@@END_SNIPPET\n',
+    )
+    const sections = parser.finalize()
+    expect(sections[0]).toEqual({ kind: 'summary', markdown: 'S' })
+    expect(sections[1]).toMatchObject({ diagram: { source: '@@@POINT kind=check\n' } })
+    expect(sections[2]).toMatchObject({ snippets: [{ code: '@@@POINT kind=note' }] })
+  })
+
+  it('drops points when the answer has no summary', () => {
+    const parser = new StreamSectionParser()
+    const log = vi.fn()
+    parser.push('@@@SECTION kind=endpoint\nE\n@@@POINT kind=check\nlost\n')
+    expect(parser.finalize(log)).toEqual([{ kind: 'endpoint', markdown: 'E', snippets: [] }])
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('review point'))
+  })
+
+  it('round-trips points through stringifySections', () => {
+    const original: DidacticSection[] = [
+      {
+        kind: 'summary',
+        markdown: 'What changes.',
+        points: [
+          { kind: 'check', text: 'Clamp `discountRate`.', layer: 1, path: 'src/a b.ts', line: 18 },
+          { kind: 'note', text: 'Context only.' },
+          { kind: 'note', text: 'Whole file.', path: 'src/c.ts' },
+        ],
+      },
+    ]
+    const parser = new StreamSectionParser()
+    pushInChunks(parser, stringifySections(original), 7)
+    expect(parser.finalize()).toEqual(original)
+  })
+})

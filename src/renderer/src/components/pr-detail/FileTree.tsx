@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../ui/Icon'
 import { icons } from '../ui/icons'
@@ -9,23 +9,21 @@ import { IconButton } from '../ui/IconButton'
 import { FileRow } from '../ui/FileRow'
 import { FileStatusIcon } from './FileStatusIcon'
 import { FileTreeNode } from './FileTreeNode'
+import { moveFocusInList } from '../review/nav-keys'
 
 interface FileTreeProps {
   files: DiffFile[]
   mode: FileTreeMode
   onModeChange: (mode: FileTreeMode) => void
+  /** The file on screen (`null` = none: another view is in the center). */
   selectedPath: string | null
   onSelectFile: (path: string) => void
-  /** Inside `ui/Drawer` over the diff instead of a column (F16/T85, narrow panel): it fills the drawer. */
-  overlay?: boolean
-  /** Body of the `layers` mode (the AI walkthrough navigator), rendered instead of the tree/list. */
-  layers: ReactNode
 }
 
 /**
- * Panel izquierdo del tab "Archivos": toggle tree/list + árbol o lista plana.
- * Con `overlay` se pinta como drawer flotante sobre el diff — es lo que hace
- * `FilesTab` cuando el tab no da el ancho para tener las dos cosas a la vez.
+ * The review navigator's Files mode: "N files", a tree / list toggle, and
+ * the changed files as a folder tree or a flat list, each with its status
+ * icon and +/- counts. Fills its column (the navigator scrolls it).
  */
 export function FileTree({
   files,
@@ -33,8 +31,6 @@ export function FileTree({
   onModeChange,
   selectedPath,
   onSelectFile,
-  overlay = false,
-  layers,
 }: FileTreeProps): React.JSX.Element {
   const { t } = useTranslation()
   const [collapsedFolders, setCollapsedFolders] = useState<ReadonlySet<string>>(new Set())
@@ -55,43 +51,31 @@ export function FileTree({
   }
 
   return (
-    <aside
-      className={
-        overlay
-          ? 'flex h-full min-w-0 flex-1 flex-col'
-          : 'flex w-[260px] shrink-0 flex-col border-r border-border'
-      }
-    >
-      <div className="flex shrink-0 items-center justify-between gap-1 border-b border-border px-2 py-1.5">
+    <div className="flex min-h-0 flex-1 flex-col" data-testid="file-tree">
+      <div className="flex shrink-0 items-center justify-between gap-1 px-2 py-1">
         <span className="px-1 text-xs font-medium text-muted">
           {t('prDetail.fileTree.fileCount', { count: files.length })}
         </span>
         <div className="flex gap-0.5">
           <IconButton
-            icon={<Icon icon={icons.treeView} size="md" />}
+            size="sm"
+            icon={<Icon icon={icons.treeView} size="sm" />}
             label={t('prDetail.fileTree.treeView')}
             active={mode === 'tree'}
             onClick={() => onModeChange('tree')}
           />
           <IconButton
-            icon={<Icon icon={icons.listView} size="md" />}
+            size="sm"
+            icon={<Icon icon={icons.listView} size="sm" />}
             label={t('prDetail.fileTree.listView')}
             active={mode === 'list'}
             onClick={() => onModeChange('list')}
           />
-          <IconButton
-            icon={<Icon icon={icons.walkthrough} size="md" />}
-            label={t('prDetail.fileTree.layersView')}
-            active={mode === 'layers'}
-            onClick={() => onModeChange('layers')}
-          />
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto py-1">
-        {mode === 'layers' ? (
-          layers
-        ) : mode === 'tree' ? (
+      <div className="min-h-0 flex-1 overflow-y-auto pb-1" onKeyDown={moveFocusInList}>
+        {mode === 'tree' ? (
           <ul>
             {tree.map((node) => (
               <FileTreeNode
@@ -107,24 +91,22 @@ export function FileTree({
           </ul>
         ) : (
           <ul>
-            {sortedFlatFiles.map((file) => {
-              return (
-                <li key={file.path}>
-                  <FileRow
-                    icon={<FileStatusIcon status={file.status} />}
-                    name={file.path}
-                    path={file.path}
-                    additions={file.additions}
-                    deletions={file.deletions}
-                    selected={file.path === selectedPath}
-                    onSelect={() => onSelectFile(file.path)}
-                  />
-                </li>
-              )
-            })}
+            {sortedFlatFiles.map((file) => (
+              <li key={file.path}>
+                <FileRow
+                  icon={<FileStatusIcon status={file.status} />}
+                  name={file.path}
+                  path={file.path}
+                  additions={file.additions}
+                  deletions={file.deletions}
+                  selected={file.path === selectedPath}
+                  onSelect={() => onSelectFile(file.path)}
+                />
+              </li>
+            ))}
           </ul>
         )}
       </div>
-    </aside>
+    </div>
   )
 }

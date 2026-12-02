@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect, showReviewView } from './fixtures'
 
 /**
  * Port de scripts/smoke-copy-url.mjs (v0.2.3): botón "copiar URL del
@@ -10,6 +10,7 @@ const COPY_LABEL = 'Copy link to the comment on GitHub'
 
 test('copiar URL de comentario: clipboard, feedback y hilo inline (#482)', async ({ window }) => {
   await window.getByText('Add POST /carts/:id/apply-coupon').first().click()
+  await showReviewView(window, 'conversation')
 
   // 1. Botones de copiar presentes en Conversación: uno por comentario.
   const copyButtons = window.locator(`button[aria-label="${COPY_LABEL}"]`)

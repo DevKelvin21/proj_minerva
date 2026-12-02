@@ -13,10 +13,13 @@
 import type { SyntheticEvent } from 'react'
 import { create } from 'zustand'
 import {
-  clampDidacticWidth,
+  clampContextWidth,
+  clampNavigatorWidth,
   clampSidebarWidth,
-  DIDACTIC_PANEL_DEFAULT_WIDTH,
-  DIDACTIC_PANEL_MIN_WIDTH,
+  CONTEXT_PANEL_DEFAULT_WIDTH,
+  CONTEXT_PANEL_MIN_WIDTH,
+  NAVIGATOR_DEFAULT_WIDTH,
+  reviewColumnsAreDrawers,
   SIDEBAR_MIN_WIDTH,
   sidebarFootprint,
   sidebarIsDrawer,
@@ -30,23 +33,48 @@ import type {
 } from '../../../shared/types'
 import { prKey, type ScmAuthStatus, type ScmProviderId } from '../../../shared/scm'
 import type { LayerRef } from '../lib/walkthrough'
+import type { DiagramPartState } from '../lib/diagram-interaction'
 import { DEFAULT_SETTINGS_PAGE, isSettingsPageId, type SettingsPageId } from '../lib/settings-pages'
 import type { LineSide } from '../lib/line-threads'
 import type { ViewerFilter } from '../lib/dashboard'
 
-export type CenterTab = 'conversation' | 'files' | 'comments'
+/** An analysis section shown full width in the review's center. */
+export type SectionView = 'architecture' | 'endpoints' | 'schema' | 'setup' | 'cloud'
+/**
+ * What the review's center shows, ONE thing at a time: the Overview, the
+ * Conversation, one walkthrough layer (`activeLayer`), one analysis section,
+ * or one file's full diff (`selectedFilePath`).
+ */
+export type ReviewView = 'overview' | 'conversation' | 'layer' | 'file' | SectionView
+/** The review navigator's two lists: the story with its ordered layers, or the file tree. */
+export type NavMode = 'layers' | 'files'
 export type DiffViewMode = 'split' | 'inline'
-/** Left column of the Files tab: folder tree, flat list, or the AI walkthrough's layers. */
-export type FileTreeMode = 'tree' | 'list' | 'layers'
-/** Tab of the right-hand AI panel: the chat (default) or the didactic analysis. */
-export type AiPanelTab = 'ask' | 'analysis'
+/** How the navigator's Files mode lists the files: folder tree or flat list. */
+export type FileTreeMode = 'tree' | 'list'
+/**
+ * The context panel's switch: what the center shows explained (Activity on
+ * the Overview, This layer on a layer) or the Ask AI chat.
+ */
+export type ContextPanelMode = 'context' | 'ask'
 /** How many recently opened PRs the collapsed sidebar rail keeps. */
 const MAX_RECENT_PRS = 5
 
 /** What the left column shows: the review queue or the activity inbox. */
 export type SidebarView = 'queue' | 'inbox'
-/** The reviewer's call on one walkthrough layer (full-screen walkthrough footer). */
+/** The reviewer's call on one walkthrough layer (the layer view's verdict bar). */
 export type LayerVerdict = 'good' | 'changes' | 'question'
+
+/**
+ * A part of a diagram the reviewer picked (clickable diagram parts report
+ * it): shown in the context panel's "Selected" card, with its layer when the
+ * diagram knows one.
+ */
+export interface DiagramSelection {
+  label: string
+  /** From the part's `is-*` class (`new`, `changed`, `same`, `removed`). */
+  state?: DiagramPartState
+  layer: LayerRef | null
+}
 
 /**
  * What the center shows: the home dashboard (repos, features, stacks) or the
@@ -72,8 +100,7 @@ export interface StackNavContext {
   keys: string[]
 }
 
-const DIDACTIC_PANEL_WIDTH_KEY = 'minerva.didacticPanelWidth'
-const AI_PANEL_TAB_KEY = 'minerva.aiPanelTab'
+const CONTEXT_PANEL_WIDTH_KEY = 'minerva.contextPanelWidth'
 const SIDEBAR_COLLAPSED_KEY = 'minerva.sidebarCollapsed'
 const SIDEBAR_WIDTH_KEY = 'minerva.sidebarWidth'
 
@@ -85,19 +112,6 @@ function readInitialSidebarWidth(): number | null {
     return Number.isFinite(parsed) ? Math.max(Math.round(parsed), SIDEBAR_MIN_WIDTH) : null
   } catch {
     return null
-  }
-}
-
-/**
- * Persisted AI panel tab; anything but the literal 'ask' = the analysis. A new
- * user lands on Analysis (summary, walkthrough, diagrams: the didactic part)
- * rather than an empty chat; a user who picked Ask keeps it.
- */
-function readInitialAiPanelTab(): AiPanelTab {
-  try {
-    return window.localStorage.getItem(AI_PANEL_TAB_KEY) === 'ask' ? 'ask' : 'analysis'
-  } catch {
-    return 'analysis'
   }
 }
 
@@ -118,39 +132,65 @@ function sameRoute(a: HomeRoute, b: HomeRoute): boolean {
 }
 
 /**
- * Ancho del panel didáctico acoplado (T23, resize por arrastre): el clamp real
- * vive en `lib/layout.ts` (F16/T79) y es tier-aware — la MISMA función la usa
- * `DidacticPanel` al pintar, para que arrastrar y renderizar no discrepen (si
- * no, el panel saltaría al soltar el handle).
- *
- * El valor persistido es el PREFERIDO del usuario, no el efectivo: al achicar
- * la ventana el panel se pinta clampeado, pero el número guardado no se pisa —
- * vuelve solo al ensanchar. Por eso el clamp NO se aplica al leer de
- * `localStorage`, solo se sanea el número.
+ * The left column shows only its rail: folded by the user on the home
+ * dashboard (`sidebarCollapsed`, persisted), and folded by default while a
+ * PR is under review unless the user unfolded it this session
+ * (`reviewSidebarExpanded`), so the review gets the room.
  */
-function clampDidacticPanelWidth(
-  width: number,
-  sidebar: { sidebarWidth: number | null; sidebarCollapsed: boolean },
-): number {
-  const viewport = window.innerWidth
-  return clampDidacticWidth(
-    width,
-    viewport,
-    sidebarFootprint(sidebar.sidebarWidth, sidebar.sidebarCollapsed, viewport),
-  )
-}
-
-/** Ancho persistido en `localStorage` (sobrevive reinicios del renderer); inválido o ausente → default. */
-function readInitialDidacticPanelWidth(): number {
-  const raw = window.localStorage.getItem(DIDACTIC_PANEL_WIDTH_KEY)
-  const parsed = raw === null ? Number.NaN : Number(raw)
-  if (!Number.isFinite(parsed)) return DIDACTIC_PANEL_DEFAULT_WIDTH
-  return Math.max(Math.round(parsed), DIDACTIC_PANEL_MIN_WIDTH)
+export function sidebarFolded(
+  state: Pick<AppState, 'mainView' | 'selectedPr' | 'sidebarCollapsed' | 'reviewSidebarExpanded'>,
+): boolean {
+  return state.mainView === 'review' && state.selectedPr !== null
+    ? !state.reviewSidebarExpanded
+    : state.sidebarCollapsed
 }
 
 /**
- * Foco pendiente al navegar desde un chip `path:line` en ConversationTab hacia
- * el tab Archivos: `FilesTab`/`DiffView` lo consumen para hacer scroll al hilo
+ * Room docked on the left of the review's center: the sidebar (or its rail)
+ * plus the navigator when it is a docked, unfolded column. Used to clamp the
+ * context panel the same way when dragging and when painting.
+ */
+export function reviewLeftFootprint(
+  state: Pick<
+    AppState,
+    | 'mainView'
+    | 'selectedPr'
+    | 'sidebarCollapsed'
+    | 'reviewSidebarExpanded'
+    | 'sidebarWidth'
+    | 'navigatorCollapsed'
+    | 'navigatorWidth'
+  >,
+  viewportWidth: number,
+): number {
+  const sidebar = sidebarFootprint(state.sidebarWidth, sidebarFolded(state), viewportWidth)
+  const navigator =
+    reviewColumnsAreDrawers(widthTier(viewportWidth)) || state.navigatorCollapsed
+      ? 0
+      : state.navigatorWidth
+  return sidebar + navigator
+}
+
+/**
+ * Persisted width of the context panel (the user's PREFERRED width: painting
+ * clamps it against the current window, `clampContextWidth`, without
+ * overwriting it, so it comes back when the window widens). Invalid or
+ * absent = the default.
+ */
+function readInitialContextPanelWidth(): number {
+  try {
+    const raw = window.localStorage.getItem(CONTEXT_PANEL_WIDTH_KEY)
+    const parsed = raw === null ? Number.NaN : Number(raw)
+    if (!Number.isFinite(parsed)) return CONTEXT_PANEL_DEFAULT_WIDTH
+    return Math.max(Math.round(parsed), CONTEXT_PANEL_MIN_WIDTH)
+  } catch {
+    return CONTEXT_PANEL_DEFAULT_WIDTH
+  }
+}
+
+/**
+ * Foco pendiente al navegar desde un chip `path:line` de la Conversación hacia
+ * la vista de archivo: `DiffView` lo consume para hacer scroll al hilo
  * una vez que el archivo correspondiente terminó de montarse, y lo limpian
  * (`clearPendingThreadFocus`) para no repetir el scroll en renders futuros.
  */
@@ -199,7 +239,7 @@ function nextToken(): number {
 }
 /**
  * Where `openPrAt` lands inside the review (the activity inbox's deep links):
- * a line thread in the Files tab, a thread in the Conversation tab, or just
+ * a line thread in the file view, a thread in the Conversation, or just
  * the PR.
  */
 export type PrFocusTarget =
@@ -217,7 +257,38 @@ interface AppState {
    * (like `repoFilter`): no reason to remember "Closed" across launches.
    */
   repoStateFilter: PrStateFilter
-  centerTab: CenterTab
+  /** What the review's center shows. Reset to the Overview per PR. */
+  reviewView: ReviewView
+  /** The navigator's list (Layers | Files). Session only. */
+  navMode: NavMode
+  /** Docked navigator folded by the user (`xl`/`lg`). Session only. */
+  navigatorCollapsed: boolean
+  /** Navigator drawer open over the center (`md`/`sm`). */
+  navigatorDrawerOpen: boolean
+  /** Docked navigator width (px), dragged within its clamp. Session only. */
+  navigatorWidth: number
+  /** Context panel docked and shown (`xl`/`lg`). Session only, on by default. */
+  contextPanelOpen: boolean
+  /** Context panel drawer open over the center (`md`/`sm`). Closed by default. */
+  contextDrawerOpen: boolean
+  /** Context panel width (px), dragged from its left edge; persisted in `localStorage`. */
+  contextPanelWidth: number
+  /** The context panel's switch. Session only. */
+  contextPanelMode: ContextPanelMode
+  /**
+   * The user unfolded the sidebar while reviewing: it stays a column on the
+   * next PR too (this session). Off = the review folds it to its rail.
+   */
+  reviewSidebarExpanded: boolean
+  /**
+   * A layer shows only the lines it covers (`true`, default) or its files'
+   * whole diff. Session only.
+   */
+  layerLinesOnly: boolean
+  /** The diagram part picked last (see `DiagramSelection`); reset per PR and when the center changes view. */
+  diagramSelection: DiagramSelection | null
+  /** Bumped on every layer pick (even the same one again): the layer view scrolls to it again. */
+  layerPickToken: number
   /**
    * Drawer de la lista de PRs (F16/T82): SOLO tiene efecto en los tiers donde
    * la sidebar no está acoplada (`md`/`sm`, ver `sidebarIsDrawer`): ahí el
@@ -226,22 +297,18 @@ interface AppState {
    * ventana, no queda un overlay abierto encima de la columna.
    */
   sidebarOpen: boolean
-  didacticPanelOpen: boolean
-  /** Ancho en px del panel didáctico acoplado (T23); se arrastra desde su borde izquierdo y persiste en `localStorage`. */
-  didacticPanelWidth: number
-  /** Tab of the right panel (chat or analysis), persisted in `localStorage`. */
-  aiPanelTab: AiPanelTab
 
-  /** Archivo seleccionado en el tab "Archivos" (T7); se resetea al cambiar de PR. */
+  /**
+   * File on screen: the file view's file, and the file a layer view shows
+   * among its layer's files. Reset per PR.
+   */
   selectedFilePath: string | null
   diffViewMode: DiffViewMode
   fileTreeMode: FileTreeMode
   wordWrap: boolean
   /**
-   * Layer of the guided walkthrough the reviewer is following (Files tab in
-   * `layers` mode): its ranges are highlighted in the diff and its summary
-   * shows above it. Reset per PR; `null` = no layer picked (or a file outside
-   * every layer was chosen).
+   * Layer of the guided walkthrough on screen (`reviewView === 'layer'`), or
+   * the last one picked. Reset per PR.
    */
   activeLayer: LayerRef | null
 
@@ -301,12 +368,6 @@ interface AppState {
   settingsEntry: 'list' | 'page'
   /** The Cmd/Ctrl+K command palette (title bar "Jump to…" button). Session only. */
   commandPaletteOpen: boolean
-  /**
-   * Full-screen walkthrough of `selectedPr`: the Files tab in layers mode
-   * with the sidebar, the PR bar and the didactic panel out of the way, and a
-   * verdict bar. Cleared whenever the review is left. Session only.
-   */
-  walkthroughFocus: boolean
   /** The last PRs opened this session, newest first (the collapsed sidebar rail). */
   recentPrs: PullRequestSummary[]
   /** Verdicts per PR (`prKey`) and layer (`layerVerdictKey`). Session only, never sent anywhere. */
@@ -365,10 +426,7 @@ interface AppState {
   toggleSidebarPanel: () => void
   /** Brings the sidebar up on `view` (a rail button): unfolds the column or opens the drawer. */
   expandSidebar: (view: SidebarView) => void
-  /**
-   * Brings the sidebar up on the Inbox, whatever the tier (docked column
-   * unfolded, drawer opened), leaving the full-screen walkthrough.
-   */
+  /** Brings the sidebar up on the Inbox, whatever the tier (docked column unfolded, drawer opened). */
   showInbox: () => void
   /** Sets (clamped, persisted) or resets (`null`) the docked sidebar width. */
   setSidebarWidth: (width: number | null) => void
@@ -380,36 +438,60 @@ interface AppState {
   setSidebarView: (view: SidebarView) => void
   bumpScmData: () => void
   setSearchQuery: (query: string) => void
-  setCenterTab: (tab: CenterTab) => void
+  /** Shows `view` in the review's center (closing the navigator drawer on narrow tiers). */
+  setReviewView: (view: ReviewView) => void
+  setNavMode: (mode: NavMode) => void
+  /** Folds/unfolds the docked navigator, or opens/closes its drawer on narrow tiers. */
+  toggleNavigator: () => void
+  closeNavigatorDrawer: () => void
+  setNavigatorWidth: (width: number) => void
   closeSidebar: () => void
-  toggleDidacticPanel: () => void
-  /** Fija el ancho del panel didáctico acoplado (clampeado y persistido); ver `clampDidacticPanelWidth`. */
-  setDidacticPanelWidth: (width: number) => void
-  setAiPanelTab: (tab: AiPanelTab) => void
   /**
-   * Shows the chat tab of the right panel, opening the panel. `fromDiff`
-   * (context just added from a diff line or thread): on the narrowest tier
-   * the open panel covers the diff, so it stays closed there.
+   * Shows/hides the context panel: the docked column on `xl`/`lg` (title bar
+   * button, the panel's own hide button, the palette), the drawer on `md`/`sm`.
+   */
+  toggleContextPanel: () => void
+  /** Closes the context drawer of the narrow tiers (no-op otherwise). */
+  closeContextDrawer: () => void
+  /** Sets the context panel width (clamped against the window and persisted). */
+  setContextPanelWidth: (width: number) => void
+  setContextPanelMode: (mode: ContextPanelMode) => void
+  /**
+   * Shows Ask AI in the context panel, opening the panel. `fromDiff` (context
+   * just added from a diff line or thread): on the drawer tiers the panel
+   * would cover the diff, so it stays closed there.
    */
   openAskPanel: (fromDiff?: boolean) => void
   setSelectedFilePath: (path: string | null) => void
   setDiffViewMode: (mode: DiffViewMode) => void
   setFileTreeMode: (mode: FileTreeMode) => void
   toggleWordWrap: () => void
-  /** Picks a layer (and the file to show with it); `null` clears the selection. */
+  setLayerLinesOnly: (only: boolean) => void
+  /** Picks a layer (and the file to show with it) without changing the view; `null` clears it. */
   setActiveLayer: (ref: LayerRef | null, path?: string) => void
-  /** From the didactic panel: jump to the Files tab in layers mode on `ref`. */
+  /** Shows the layer view on `ref` (navigator in Layers mode), on `path` when given. */
   openLayer: (ref: LayerRef, path: string | null) => void
+  /**
+   * Shows the file view on `path`, the navigator in Files mode (or kept in
+   * Layers mode for a file no layer covers).
+   */
+  openFile: (path: string, navMode?: NavMode) => void
+  /**
+   * Records the diagram part the reviewer picked (`null` clears it) and shows
+   * the context panel's Selected card: docked, the panel opens on its context
+   * view; its "Open layer" button then opens the part's layer.
+   */
+  selectDiagramNode: (selection: DiagramSelection | null) => void
   setExpandedThreadId: (threadId: string | null) => void
-  /** Navega al tab Archivos, selecciona `path` y deja el hilo `threadId` expandido/enfocado. */
+  /** Shows the file view on `path` with the thread `threadId` opened and scrolled to. */
   openLineThread: (path: string, line: number, threadId: string) => void
   clearPendingThreadFocus: () => void
-  /** Files tab on `path`, scrolled to `line` (a chat chip). */
+  /** The file view on `path`, scrolled to `line` (a chat chip). */
   jumpToLine: (path: string, side: LineSide, line: number) => void
   clearPendingLineFocus: () => void
   /**
    * Opens the new-comment composer under a line. With `navigate` (from the
-   * chat) also switches to the Files tab on that file and scrolls there.
+   * chat) also shows the file view on that file and scrolls there.
    */
   openLineComposer: (
     target: { path: string; side: LineSide; line: number; draft?: string },
@@ -417,8 +499,8 @@ interface AppState {
   ) => void
   closeLineComposer: () => void
   /**
-   * The thread's reply box gets `text` (`ReplyRequest`): in the Files tab for
-   * a thread on a file, in the Conversation tab for a PR-level one (no `path`).
+   * The thread's reply box gets `text` (`ReplyRequest`): in the file view for
+   * a thread on a file, in the Conversation for a PR-level one (no `path`).
    */
   requestThreadReply: (thread: {
     threadId: string
@@ -428,7 +510,7 @@ interface AppState {
   }) => void
   /** Drops the reply request once a card applied it (no-op when a newer one replaced it). */
   consumeReplyRequest: (token: number) => void
-  /** Conversation tab, scrolled to the thread (opened and ringed). */
+  /** The Conversation, scrolled to the thread (opened and ringed). */
   openConversationThread: (threadId: string) => void
   clearPendingConversationFocus: () => void
   /**
@@ -449,9 +531,6 @@ interface AppState {
   closeSettings: () => void
   openCommandPalette: () => void
   closeCommandPalette: () => void
-  /** Enters the full-screen walkthrough (Files tab, layers mode). No-op without a PR. */
-  openWalkthroughFocus: () => void
-  closeWalkthroughFocus: () => void
   /** Sets (or, with `null`, clears) the verdict of one layer of one PR. */
   setLayerVerdict: (prKey: string, layer: string, verdict: LayerVerdict | null) => void
   setAiModelInfo: (info: AiSettingsInfo) => void
@@ -461,11 +540,20 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectedPr: null,
   searchQuery: '',
   repoStateFilter: 'open',
-  centerTab: 'conversation',
+  reviewView: 'overview',
+  navMode: 'layers',
+  navigatorCollapsed: false,
+  navigatorDrawerOpen: false,
+  navigatorWidth: NAVIGATOR_DEFAULT_WIDTH,
+  contextPanelOpen: true,
+  contextDrawerOpen: false,
+  contextPanelWidth: readInitialContextPanelWidth(),
+  contextPanelMode: 'context',
+  reviewSidebarExpanded: false,
+  layerLinesOnly: true,
+  diagramSelection: null,
+  layerPickToken: 0,
   sidebarOpen: false,
-  didacticPanelOpen: true,
-  didacticPanelWidth: readInitialDidacticPanelWidth(),
-  aiPanelTab: readInitialAiPanelTab(),
 
   selectedFilePath: null,
   diffViewMode: 'split',
@@ -490,7 +578,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   settingsPage: DEFAULT_SETTINGS_PAGE,
   settingsEntry: 'list',
   commandPaletteOpen: false,
-  walkthroughFocus: false,
   recentPrs: [],
   layerVerdicts: {},
   aiModelInfo: null,
@@ -515,10 +602,12 @@ export const useAppStore = create<AppState>((set, get) => ({
         pr && state.stackNav && state.stackNav.keys.includes(prKey(pr.repo, pr.number))
           ? state.stackNav
           : null,
-      centerTab: 'conversation',
+      reviewView: 'overview',
       selectedFilePath: null,
       activeLayer: null,
-      walkthroughFocus: false,
+      diagramSelection: null,
+      navigatorDrawerOpen: false,
+      contextDrawerOpen: false,
       recentPrs: pr
         ? [
             pr,
@@ -542,7 +631,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       mainView: 'home',
       homeRoute: { kind: 'overview' },
       sidebarOpen: false,
-      walkthroughFocus: false,
+      navigatorDrawerOpen: false,
+      contextDrawerOpen: false,
     }),
   navigateHome: (route) =>
     set((state) => {
@@ -552,11 +642,12 @@ export const useAppStore = create<AppState>((set, get) => ({
         !(state.homeRoute.kind === 'repo' && state.homeRoute.repoKey === route.repoKey)
       return {
         mainView: 'home',
-        walkthroughFocus: false,
         homeRoute: sameRoute(state.homeRoute, route) ? state.homeRoute : route,
         repoFilter: newRepo ? 'all' : state.repoFilter,
         repoStateFilter: newRepo ? 'open' : state.repoStateFilter,
         sidebarOpen: false,
+        navigatorDrawerOpen: false,
+        contextDrawerOpen: false,
       }
     }),
   showReview: () => set((state) => (state.selectedPr ? { mainView: 'review' } : {})),
@@ -574,8 +665,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       return { sidebarCollapsed: collapsed }
     }),
   toggleSidebarPanel: () => {
+    const state = get()
     if (sidebarIsDrawer(widthTier(window.innerWidth))) {
-      set((state) => ({ sidebarOpen: !state.sidebarOpen }))
+      set({ sidebarOpen: !state.sidebarOpen })
+    } else if (state.mainView === 'review' && state.selectedPr) {
+      // The review folds the column by default; the user's choice lasts the session.
+      set({ reviewSidebarExpanded: !state.reviewSidebarExpanded })
     } else {
       get().toggleSidebarCollapsed()
     }
@@ -586,7 +681,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       return
     }
     set({ sidebarView: view })
-    if (get().sidebarCollapsed) get().toggleSidebarCollapsed()
+    const state = get()
+    if (state.mainView === 'review' && state.selectedPr) set({ reviewSidebarExpanded: true })
+    else if (state.sidebarCollapsed) get().toggleSidebarCollapsed()
   },
   showInbox: () => {
     try {
@@ -597,8 +694,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({
       sidebarView: 'inbox',
       sidebarCollapsed: false,
+      reviewSidebarExpanded: true,
       sidebarOpen: true,
-      walkthroughFocus: false,
     })
   },
   setSidebarWidth: (width) => {
@@ -621,39 +718,56 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSidebarView: (view) => set({ sidebarView: view }),
   bumpScmData: () => set((state) => ({ scmDataVersion: state.scmDataVersion + 1 })),
   setSearchQuery: (query) => set({ searchQuery: query }),
-  setCenterTab: (tab) => set({ centerTab: tab }),
+  setReviewView: (view) =>
+    set((state) => ({
+      reviewView: view,
+      navigatorDrawerOpen: false,
+      // A remounted diagram no longer marks the part: the Selected card would point at nothing.
+      diagramSelection: view === state.reviewView ? state.diagramSelection : null,
+    })),
+  setNavMode: (mode) => set({ navMode: mode }),
+  toggleNavigator: () =>
+    set((state) =>
+      reviewColumnsAreDrawers(widthTier(window.innerWidth))
+        ? { navigatorDrawerOpen: !state.navigatorDrawerOpen }
+        : { navigatorCollapsed: !state.navigatorCollapsed },
+    ),
+  closeNavigatorDrawer: () => set({ navigatorDrawerOpen: false }),
+  setNavigatorWidth: (width) => set({ navigatorWidth: clampNavigatorWidth(width) }),
   closeSidebar: () => set({ sidebarOpen: false }),
-  toggleDidacticPanel: () => set((state) => ({ didacticPanelOpen: !state.didacticPanelOpen })),
-  setDidacticPanelWidth: (width) => {
-    const clamped = clampDidacticPanelWidth(width, get())
-    // Best-effort: si `localStorage` fallara (cuota, modo raro), el resize
-    // sigue funcionando dentro de la sesión.
+  toggleContextPanel: () =>
+    set((state) =>
+      reviewColumnsAreDrawers(widthTier(window.innerWidth))
+        ? { contextDrawerOpen: !state.contextDrawerOpen }
+        : { contextPanelOpen: !state.contextPanelOpen },
+    ),
+  closeContextDrawer: () => set({ contextDrawerOpen: false }),
+  setContextPanelWidth: (width) => {
+    const viewport = window.innerWidth
+    const clamped = clampContextWidth(width, viewport, reviewLeftFootprint(get(), viewport))
+    // Best-effort: without storage the resize still works for the session.
     try {
-      window.localStorage.setItem(DIDACTIC_PANEL_WIDTH_KEY, String(clamped))
-    } catch {
-      // sin persistencia, pero sin romper el arrastre
-    }
-    set({ didacticPanelWidth: clamped })
-  },
-  setAiPanelTab: (tab) => {
-    try {
-      window.localStorage.setItem(AI_PANEL_TAB_KEY, tab)
+      window.localStorage.setItem(CONTEXT_PANEL_WIDTH_KEY, String(clamped))
     } catch {
       // Session-only when storage is unavailable.
     }
-    set({ aiPanelTab: tab })
+    set({ contextPanelWidth: clamped })
   },
+  setContextPanelMode: (mode) => set({ contextPanelMode: mode }),
   openAskPanel: (fromDiff = false) => {
-    // Switch without saving: adding a line to the chat is not the user picking
-    // Ask as their default tab (only a click on the tab is, `setAiPanelTab`).
-    set({ aiPanelTab: 'ask' })
-    if (fromDiff && widthTier(window.innerWidth) === 'sm') return
-    set({ didacticPanelOpen: true })
+    set({ contextPanelMode: 'ask' })
+    if (reviewColumnsAreDrawers(widthTier(window.innerWidth))) {
+      // On the narrow tiers the drawer covers the diff the context came from.
+      if (!fromDiff) set({ contextDrawerOpen: true })
+      return
+    }
+    set({ contextPanelOpen: true })
   },
   setSelectedFilePath: (path) => set({ selectedFilePath: path }),
   setDiffViewMode: (mode) => set({ diffViewMode: mode }),
   setFileTreeMode: (mode) => set({ fileTreeMode: mode }),
   toggleWordWrap: () => set((state) => ({ wordWrap: !state.wordWrap })),
+  setLayerLinesOnly: (only) => set({ layerLinesOnly: only }),
   setActiveLayer: (ref, path) =>
     set((state) => ({
       activeLayer: ref,
@@ -661,18 +775,35 @@ export const useAppStore = create<AppState>((set, get) => ({
     })),
   openLayer: (ref, path) =>
     set((state) => ({
-      centerTab: 'files',
-      fileTreeMode: 'layers',
+      reviewView: 'layer',
+      navMode: 'layers',
+      navigatorDrawerOpen: false,
       activeLayer: ref,
+      layerPickToken: state.layerPickToken + 1,
       selectedFilePath: path ?? state.selectedFilePath,
       // Jumping to a layer is a different intent than following a thread.
       expandedThreadId: null,
       pendingThreadFocus: null,
     })),
+  openFile: (path, navMode = 'files') =>
+    set({
+      reviewView: 'file',
+      navMode,
+      navigatorDrawerOpen: false,
+      selectedFilePath: path,
+    }),
+  selectDiagramNode: (selection) => {
+    set({ diagramSelection: selection })
+    if (!selection) return
+    set({ contextPanelMode: 'context' })
+    if (!reviewColumnsAreDrawers(widthTier(window.innerWidth))) set({ contextPanelOpen: true })
+  },
   setExpandedThreadId: (threadId) => set({ expandedThreadId: threadId }),
   openLineThread: (path, line, threadId) =>
     set({
-      centerTab: 'files',
+      reviewView: 'file',
+      navMode: 'files',
+      navigatorDrawerOpen: false,
       selectedFilePath: path,
       expandedThreadId: threadId,
       pendingThreadFocus: { path, line, threadId },
@@ -680,7 +811,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   clearPendingThreadFocus: () => set({ pendingThreadFocus: null }),
   jumpToLine: (path, side, line) =>
     set({
-      centerTab: 'files',
+      reviewView: 'file',
+      navMode: 'files',
+      navigatorDrawerOpen: false,
       selectedFilePath: path,
       pendingLineFocus: { path, side, line },
       pendingThreadFocus: null,
@@ -691,7 +824,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       lineComposer: { ...target, token: nextToken() },
       ...(navigate
         ? {
-            centerTab: 'files' as const,
+            reviewView: 'file' as const,
+            navMode: 'files' as const,
+            navigatorDrawerOpen: false,
             selectedFilePath: target.path,
             pendingLineFocus: { path: target.path, side: target.side, line: target.line },
             pendingThreadFocus: null,
@@ -703,14 +838,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({
       ...(path === undefined
         ? {
-            centerTab: 'conversation' as const,
+            reviewView: 'conversation' as const,
             pendingConversationFocus: threadId,
           }
         : {
-            centerTab: 'files' as const,
+            reviewView: 'file' as const,
+            navMode: 'files' as const,
             selectedFilePath: path,
             pendingThreadFocus: { path, line: line ?? 0, threadId },
           }),
+      navigatorDrawerOpen: false,
       expandedThreadId: threadId,
       pendingLineFocus: null,
       replyRequest: { threadId, text, token: nextToken() },
@@ -719,7 +856,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => (state.replyRequest?.token === token ? { replyRequest: null } : {})),
   openConversationThread: (threadId) =>
     set({
-      centerTab: 'conversation',
+      reviewView: 'conversation',
+      navigatorDrawerOpen: false,
       expandedThreadId: threadId,
       pendingConversationFocus: threadId,
     }),
@@ -756,19 +894,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSettingsPage: (page) => set({ settingsPage: page }),
   openCommandPalette: () => set({ commandPaletteOpen: true }),
   closeCommandPalette: () => set({ commandPaletteOpen: false }),
-  openWalkthroughFocus: () =>
-    set((state) =>
-      state.selectedPr
-        ? {
-            walkthroughFocus: true,
-            mainView: 'review',
-            centerTab: 'files',
-            fileTreeMode: 'layers',
-            sidebarOpen: false,
-          }
-        : {},
-    ),
-  closeWalkthroughFocus: () => set({ walkthroughFocus: false }),
   setLayerVerdict: (key, layer, verdict) =>
     set((state) => {
       const current = { ...(state.layerVerdicts[key] ?? {}) }
