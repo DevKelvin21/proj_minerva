@@ -33,6 +33,10 @@ export default defineConfig({
   renderer: {
     root: resolve(__dirname, 'src/renderer'),
     build: {
+      // electron-vite leaves the renderer unminified by default: the entry
+      // chunk was 3.6 MB of source for V8 to parse on every window open
+      // (docs/perf-2026-12.md). Minified, it parses in a fraction of the time.
+      minify: true,
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
