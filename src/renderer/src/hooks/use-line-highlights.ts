@@ -101,11 +101,15 @@ export function useLineHighlights(
       for (const line of hunk.lines) uniqueLines.add(line.content)
     }
 
-    void highlightLines(uniqueLines, lang, () => cancelled).then((tokens) => {
-      if (!tokens) return
-      writeCache(key, tokens)
-      if (!cancelled) setProduced({ key, tokens })
-    })
+    void highlightLines(uniqueLines, lang, () => cancelled)
+      .then((tokens) => {
+        if (!tokens) return
+        writeCache(key, tokens)
+        if (!cancelled) setProduced({ key, tokens })
+      })
+      .catch(() => {
+        // A grammar chunk that fails to load leaves the diff in plain text.
+      })
 
     return () => {
       cancelled = true
