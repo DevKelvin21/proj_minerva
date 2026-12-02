@@ -1,0 +1,1455 @@
+{
+  "label": "final-after",
+  "exe": null,
+  "date": "2026-12-02T17:10:09.944Z",
+  "cold": [
+    {
+      "i": 0,
+      "cdpMs": 337,
+      "homeMs": 1334,
+      "nav": {
+        "dcl": 219,
+        "load": 220,
+        "fcp": 284,
+        "homeAt": 889,
+        "scriptBytes": 0
+      },
+      "startupIpc": {
+        "scm:getSettings": {
+          "n": 4,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getDashboard": {
+          "n": 2,
+          "totalMs": 359.4,
+          "maxMs": 359.4
+        },
+        "settings:getLanguage": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "settings:getAppearance": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getAuthStatus": {
+          "n": 1,
+          "totalMs": 0.1,
+          "maxMs": 0.1
+        },
+        "settings:get": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "minerva:ping": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "updater:getStatus": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "minerva:getVersion": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "activity:get": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getStacks": {
+          "n": 1,
+          "totalMs": 358.7,
+          "maxMs": 358.7
+        }
+      },
+      "ipcCalls": 15
+    },
+    {
+      "i": 1,
+      "cdpMs": 185,
+      "homeMs": 723,
+      "nav": {
+        "dcl": 85,
+        "load": 85,
+        "fcp": 156,
+        "homeAt": 428,
+        "scriptBytes": 0
+      },
+      "startupIpc": {
+        "scm:getSettings": {
+          "n": 4,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getDashboard": {
+          "n": 2,
+          "totalMs": 222,
+          "maxMs": 222
+        },
+        "settings:getLanguage": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "settings:getAppearance": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getAuthStatus": {
+          "n": 1,
+          "totalMs": 0.1,
+          "maxMs": 0.1
+        },
+        "settings:get": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "minerva:ping": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "updater:getStatus": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "minerva:getVersion": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "activity:get": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getStacks": {
+          "n": 1,
+          "totalMs": 221.1,
+          "maxMs": 221.1
+        }
+      },
+      "ipcCalls": 15
+    },
+    {
+      "i": 2,
+      "cdpMs": 173,
+      "homeMs": 673,
+      "nav": {
+        "dcl": 83,
+        "load": 83,
+        "fcp": 152,
+        "homeAt": 400,
+        "scriptBytes": 0
+      },
+      "startupIpc": {
+        "scm:getSettings": {
+          "n": 4,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getDashboard": {
+          "n": 2,
+          "totalMs": 222.2,
+          "maxMs": 222.2
+        },
+        "settings:getLanguage": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "settings:getAppearance": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getAuthStatus": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "settings:get": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "minerva:ping": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "updater:getStatus": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "minerva:getVersion": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "activity:get": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getStacks": {
+          "n": 1,
+          "totalMs": 221.1,
+          "maxMs": 221.1
+        }
+      },
+      "ipcCalls": 15
+    },
+    {
+      "i": 3,
+      "cdpMs": 189,
+      "homeMs": 720,
+      "nav": {
+        "dcl": 84,
+        "load": 84,
+        "fcp": 156,
+        "homeAt": 422,
+        "scriptBytes": 0
+      },
+      "startupIpc": {
+        "scm:getSettings": {
+          "n": 4,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getDashboard": {
+          "n": 2,
+          "totalMs": 221.1,
+          "maxMs": 221.1
+        },
+        "settings:getLanguage": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "settings:getAppearance": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getAuthStatus": {
+          "n": 1,
+          "totalMs": 0.1,
+          "maxMs": 0.1
+        },
+        "settings:get": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "minerva:ping": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "updater:getStatus": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "minerva:getVersion": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "activity:get": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getStacks": {
+          "n": 1,
+          "totalMs": 220.2,
+          "maxMs": 220.2
+        }
+      },
+      "ipcCalls": 15
+    },
+    {
+      "i": 4,
+      "cdpMs": 190,
+      "homeMs": 690,
+      "nav": {
+        "dcl": 83,
+        "load": 83,
+        "fcp": 152,
+        "homeAt": 398,
+        "scriptBytes": 0
+      },
+      "startupIpc": {
+        "scm:getSettings": {
+          "n": 4,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getDashboard": {
+          "n": 2,
+          "totalMs": 221.7,
+          "maxMs": 221.7
+        },
+        "settings:getLanguage": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "settings:getAppearance": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getAuthStatus": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "settings:get": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "minerva:ping": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "updater:getStatus": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "minerva:getVersion": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "activity:get": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getStacks": {
+          "n": 1,
+          "totalMs": 220.4,
+          "maxMs": 220.4
+        }
+      },
+      "ipcCalls": 15
+    }
+  ],
+  "coldMedianHomeMs": 720,
+  "warm": [
+    {
+      "i": 0,
+      "cdpMs": 193,
+      "homeMs": 715,
+      "nav": {
+        "dcl": 82,
+        "load": 82,
+        "fcp": 148,
+        "homeAt": 409,
+        "scriptBytes": 0
+      },
+      "startupIpc": {
+        "scm:getSettings": {
+          "n": 4,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getDashboard": {
+          "n": 2,
+          "totalMs": 222.2,
+          "maxMs": 222.2
+        },
+        "settings:getLanguage": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "settings:getAppearance": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getAuthStatus": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "settings:get": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "minerva:ping": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "updater:getStatus": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "minerva:getVersion": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "activity:get": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getStacks": {
+          "n": 1,
+          "totalMs": 221.1,
+          "maxMs": 221.1
+        }
+      },
+      "ipcCalls": 15
+    },
+    {
+      "i": 1,
+      "cdpMs": 188,
+      "homeMs": 710,
+      "nav": {
+        "dcl": 82,
+        "load": 82,
+        "fcp": 140,
+        "homeAt": 417,
+        "scriptBytes": 0
+      },
+      "startupIpc": {
+        "scm:getSettings": {
+          "n": 4,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getDashboard": {
+          "n": 2,
+          "totalMs": 223.3,
+          "maxMs": 223.3
+        },
+        "settings:getLanguage": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "settings:getAppearance": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getAuthStatus": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "settings:get": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "minerva:ping": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "updater:getStatus": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "minerva:getVersion": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "activity:get": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getStacks": {
+          "n": 1,
+          "totalMs": 220.4,
+          "maxMs": 220.4
+        }
+      },
+      "ipcCalls": 15
+    },
+    {
+      "i": 2,
+      "cdpMs": 211,
+      "homeMs": 723,
+      "nav": {
+        "dcl": 83,
+        "load": 84,
+        "fcp": 148,
+        "homeAt": 401,
+        "scriptBytes": 0
+      },
+      "startupIpc": {
+        "scm:getSettings": {
+          "n": 4,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getDashboard": {
+          "n": 2,
+          "totalMs": 222.9,
+          "maxMs": 222.9
+        },
+        "settings:getLanguage": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "settings:getAppearance": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getAuthStatus": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "settings:get": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "minerva:ping": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "updater:getStatus": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "minerva:getVersion": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "activity:get": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getStacks": {
+          "n": 1,
+          "totalMs": 221.7,
+          "maxMs": 221.7
+        }
+      },
+      "ipcCalls": 15
+    },
+    {
+      "i": 3,
+      "cdpMs": 191,
+      "homeMs": 714,
+      "nav": {
+        "dcl": 82,
+        "load": 82,
+        "fcp": 148,
+        "homeAt": 415,
+        "scriptBytes": 0
+      },
+      "startupIpc": {
+        "scm:getSettings": {
+          "n": 4,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getDashboard": {
+          "n": 2,
+          "totalMs": 222.4,
+          "maxMs": 222.4
+        },
+        "settings:getLanguage": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "settings:getAppearance": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getAuthStatus": {
+          "n": 1,
+          "totalMs": 0.3,
+          "maxMs": 0.3
+        },
+        "settings:get": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "minerva:ping": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "updater:getStatus": {
+          "n": 1,
+          "totalMs": 0.1,
+          "maxMs": 0.1
+        },
+        "minerva:getVersion": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "activity:get": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getStacks": {
+          "n": 1,
+          "totalMs": 221.3,
+          "maxMs": 221.3
+        }
+      },
+      "ipcCalls": 15
+    },
+    {
+      "i": 4,
+      "cdpMs": 180,
+      "homeMs": 688,
+      "nav": {
+        "dcl": 83,
+        "load": 83,
+        "fcp": 148,
+        "homeAt": 395,
+        "scriptBytes": 0
+      },
+      "startupIpc": {
+        "scm:getSettings": {
+          "n": 4,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getDashboard": {
+          "n": 2,
+          "totalMs": 222.5,
+          "maxMs": 222.5
+        },
+        "settings:getLanguage": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "settings:getAppearance": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getAuthStatus": {
+          "n": 1,
+          "totalMs": 0.3,
+          "maxMs": 0.3
+        },
+        "settings:get": {
+          "n": 1,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "minerva:ping": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "updater:getStatus": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "minerva:getVersion": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "activity:get": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        },
+        "scm:getStacks": {
+          "n": 1,
+          "totalMs": 221.3,
+          "maxMs": 221.3
+        }
+      },
+      "ipcCalls": 15
+    }
+  ],
+  "warmMedianHomeMs": 714,
+  "flowRuns": [
+    {
+      "homeHeap": {
+        "usedMB": 5.9,
+        "dom": 789
+      },
+      "idle": {
+        "seconds": 75,
+        "before": {
+          "main": {
+            "rssMB": 216.8,
+            "cpuSec": 0.43,
+            "n": 1
+          },
+          "gpu": {
+            "rssMB": 87.6,
+            "cpuSec": 0.18,
+            "n": 1
+          },
+          "utility": {
+            "rssMB": 44.9,
+            "cpuSec": 0.05,
+            "n": 1
+          },
+          "renderer": {
+            "rssMB": 148.2,
+            "cpuSec": 0.26,
+            "n": 1
+          }
+        },
+        "after": {
+          "main": {
+            "rssMB": 206.9,
+            "cpuSec": 0.57,
+            "n": 1
+          },
+          "gpu": {
+            "rssMB": 87.7,
+            "cpuSec": 0.19,
+            "n": 1
+          },
+          "utility": {
+            "rssMB": 45.1,
+            "cpuSec": 0.06,
+            "n": 1
+          },
+          "renderer": {
+            "rssMB": 148.3,
+            "cpuSec": 0.31,
+            "n": 1
+          }
+        },
+        "ipc": {}
+      },
+      "sidebarInbox": {
+        "ms": 27,
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 0,
+        "events": 0
+      },
+      "sidebarQueue": {
+        "ms": 25,
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 0,
+        "events": 0
+      },
+      "sidebarIpc": {},
+      "sidebarSearchTyping": {
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 24,
+        "events": 101
+      },
+      "openPr": {
+        "ms": 220,
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 32,
+        "events": 22
+      },
+      "openPrIpc": {
+        "ai:getAnalysisState": {
+          "n": 2,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "scm:markPrSeen": {
+          "n": 1,
+          "totalMs": 1.2,
+          "maxMs": 1.2
+        },
+        "chat:list": {
+          "n": 1,
+          "totalMs": 0.1,
+          "maxMs": 0.1
+        },
+        "ai:getProviderStatus": {
+          "n": 1,
+          "totalMs": 121.4,
+          "maxMs": 121.4
+        },
+        "scm:getPullRequestDetail": {
+          "n": 1,
+          "totalMs": 181.8,
+          "maxMs": 181.8
+        }
+      },
+      "conversationHeap": {
+        "usedMB": 8.1,
+        "dom": 727
+      },
+      "filesTab": {
+        "ms": 921,
+        "longTasks": 4,
+        "longTaskMs": 829,
+        "maxLongTask": 436,
+        "maxEvent": 464,
+        "events": 27
+      },
+      "filesTabHighlighted": {
+        "ms": 2169,
+        "longTasks": 6,
+        "longTaskMs": 1034,
+        "maxLongTask": 436,
+        "maxEvent": 464,
+        "events": 27
+      },
+      "filesIpc": {
+        "ai:getAnalysisState": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        }
+      },
+      "filesHeap": {
+        "usedMB": 91.6,
+        "dom": 105771
+      },
+      "firstFile": "@@ -0,0 +1,4000 @@1+export const GENERATED_TOKENS = {2+  \"color-0\": { value: \"#0",
+      "scroll": {
+        "frames": 146,
+        "spanMs": 3257,
+        "maxGapMs": 63,
+        "over50": 1,
+        "longTasks": 1,
+        "longTaskMs": 50,
+        "maxLongTask": 50,
+        "maxEvent": 64,
+        "events": 400
+      },
+      "switchSmall": {
+        "ms": 266,
+        "longTasks": 1,
+        "longTaskMs": 82,
+        "maxLongTask": 82,
+        "maxEvent": 104,
+        "events": 27
+      },
+      "switchBig": {
+        "ms": 1098,
+        "longTasks": 4,
+        "longTaskMs": 982,
+        "maxLongTask": 455,
+        "maxEvent": 488,
+        "events": 27
+      },
+      "switchFive": {
+        "ms": 655,
+        "longTasks": 1,
+        "longTaskMs": 70,
+        "maxLongTask": 70,
+        "maxEvent": 96,
+        "events": 89
+      },
+      "sidebarDrag": {
+        "ms": 3322,
+        "longTasks": 38,
+        "longTaskMs": 2711,
+        "maxLongTask": 242,
+        "maxEvent": 88,
+        "events": 26
+      },
+      "streaming": {
+        "longTasks": 15,
+        "longTaskMs": 1334,
+        "maxLongTask": 142,
+        "maxEvent": 32,
+        "events": 58
+      },
+      "paletteTyping": {
+        "longTasks": 1,
+        "longTaskMs": 90,
+        "maxLongTask": 90,
+        "maxEvent": 120,
+        "events": 81
+      },
+      "endHeap": {
+        "usedMB": 140.2,
+        "dom": 120829
+      },
+      "totalIpc": 31
+    },
+    {
+      "homeHeap": {
+        "usedMB": 5.9,
+        "dom": 789
+      },
+      "sidebarInbox": {
+        "ms": 27,
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 0,
+        "events": 0
+      },
+      "sidebarQueue": {
+        "ms": 28,
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 0,
+        "events": 0
+      },
+      "sidebarIpc": {},
+      "sidebarSearchTyping": {
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 24,
+        "events": 97
+      },
+      "openPr": {
+        "ms": 211,
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 32,
+        "events": 22
+      },
+      "openPrIpc": {
+        "ai:getAnalysisState": {
+          "n": 2,
+          "totalMs": 0.2,
+          "maxMs": 0.2
+        },
+        "scm:markPrSeen": {
+          "n": 1,
+          "totalMs": 0.9,
+          "maxMs": 0.9
+        },
+        "chat:list": {
+          "n": 1,
+          "totalMs": 0.1,
+          "maxMs": 0.1
+        },
+        "ai:getProviderStatus": {
+          "n": 1,
+          "totalMs": 102,
+          "maxMs": 102
+        },
+        "scm:getPullRequestDetail": {
+          "n": 1,
+          "totalMs": 181.4,
+          "maxMs": 181.4
+        },
+        "scm:getStacks": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        }
+      },
+      "conversationHeap": {
+        "usedMB": 8,
+        "dom": 727
+      },
+      "filesTab": {
+        "ms": 961,
+        "longTasks": 4,
+        "longTaskMs": 820,
+        "maxLongTask": 432,
+        "maxEvent": 464,
+        "events": 27
+      },
+      "filesTabHighlighted": {
+        "ms": 2146,
+        "longTasks": 6,
+        "longTaskMs": 1026,
+        "maxLongTask": 432,
+        "maxEvent": 464,
+        "events": 27
+      },
+      "filesIpc": {
+        "ai:getAnalysisState": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        }
+      },
+      "filesHeap": {
+        "usedMB": 91.5,
+        "dom": 105771
+      },
+      "firstFile": "@@ -0,0 +1,4000 @@1+export const GENERATED_TOKENS = {2+  \"color-0\": { value: \"#0",
+      "scroll": {
+        "frames": 149,
+        "spanMs": 3618,
+        "maxGapMs": 63,
+        "over50": 1,
+        "longTasks": 1,
+        "longTaskMs": 56,
+        "maxLongTask": 56,
+        "maxEvent": 64,
+        "events": 400
+      },
+      "switchSmall": {
+        "ms": 310,
+        "longTasks": 1,
+        "longTaskMs": 82,
+        "maxLongTask": 82,
+        "maxEvent": 104,
+        "events": 27
+      },
+      "switchBig": {
+        "ms": 1048,
+        "longTasks": 4,
+        "longTaskMs": 948,
+        "maxLongTask": 445,
+        "maxEvent": 480,
+        "events": 27
+      },
+      "switchFive": {
+        "ms": 650,
+        "longTasks": 1,
+        "longTaskMs": 64,
+        "maxLongTask": 64,
+        "maxEvent": 96,
+        "events": 89
+      },
+      "sidebarDrag": {
+        "ms": 3538,
+        "longTasks": 38,
+        "longTaskMs": 2952,
+        "maxLongTask": 269,
+        "maxEvent": 80,
+        "events": 26
+      },
+      "streaming": {
+        "longTasks": 16,
+        "longTaskMs": 1392,
+        "maxLongTask": 133,
+        "maxEvent": 40,
+        "events": 58
+      },
+      "paletteTyping": {
+        "longTasks": 2,
+        "longTaskMs": 154,
+        "maxLongTask": 101,
+        "maxEvent": 136,
+        "events": 80
+      },
+      "endHeap": {
+        "usedMB": 139.3,
+        "dom": 120829
+      },
+      "totalIpc": 30
+    },
+    {
+      "homeHeap": {
+        "usedMB": 5.9,
+        "dom": 789
+      },
+      "sidebarInbox": {
+        "ms": 25,
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 0,
+        "events": 0
+      },
+      "sidebarQueue": {
+        "ms": 29,
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 0,
+        "events": 0
+      },
+      "sidebarIpc": {},
+      "sidebarSearchTyping": {
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 24,
+        "events": 96
+      },
+      "openPr": {
+        "ms": 207,
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 32,
+        "events": 22
+      },
+      "openPrIpc": {
+        "ai:getAnalysisState": {
+          "n": 2,
+          "totalMs": 0.1,
+          "maxMs": 0.1
+        },
+        "scm:markPrSeen": {
+          "n": 1,
+          "totalMs": 1,
+          "maxMs": 1
+        },
+        "chat:list": {
+          "n": 1,
+          "totalMs": 0.1,
+          "maxMs": 0.1
+        },
+        "ai:getProviderStatus": {
+          "n": 1,
+          "totalMs": 102.9,
+          "maxMs": 102.9
+        },
+        "scm:getPullRequestDetail": {
+          "n": 1,
+          "totalMs": 181.3,
+          "maxMs": 181.3
+        },
+        "scm:getStacks": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        }
+      },
+      "conversationHeap": {
+        "usedMB": 8,
+        "dom": 727
+      },
+      "filesTab": {
+        "ms": 914,
+        "longTasks": 4,
+        "longTaskMs": 824,
+        "maxLongTask": 432,
+        "maxEvent": 464,
+        "events": 27
+      },
+      "filesTabHighlighted": {
+        "ms": 2164,
+        "longTasks": 6,
+        "longTaskMs": 1035,
+        "maxLongTask": 432,
+        "maxEvent": 464,
+        "events": 27
+      },
+      "filesIpc": {
+        "ai:getAnalysisState": {
+          "n": 1,
+          "totalMs": 0,
+          "maxMs": 0
+        }
+      },
+      "filesHeap": {
+        "usedMB": 91.5,
+        "dom": 105771
+      },
+      "firstFile": "@@ -0,0 +1,4000 @@1+export const GENERATED_TOKENS = {2+  \"color-0\": { value: \"#0",
+      "scroll": {
+        "frames": 151,
+        "spanMs": 3258,
+        "maxGapMs": 63,
+        "over50": 1,
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "maxLongTask": 0,
+        "maxEvent": 64,
+        "events": 400
+      },
+      "switchSmall": {
+        "ms": 296,
+        "longTasks": 1,
+        "longTaskMs": 86,
+        "maxLongTask": 86,
+        "maxEvent": 104,
+        "events": 27
+      },
+      "switchBig": {
+        "ms": 1065,
+        "longTasks": 4,
+        "longTaskMs": 966,
+        "maxLongTask": 451,
+        "maxEvent": 480,
+        "events": 27
+      },
+      "switchFive": {
+        "ms": 704,
+        "longTasks": 1,
+        "longTaskMs": 105,
+        "maxLongTask": 105,
+        "maxEvent": 136,
+        "events": 89
+      },
+      "sidebarDrag": {
+        "ms": 3437,
+        "longTasks": 38,
+        "longTaskMs": 2869,
+        "maxLongTask": 305,
+        "maxEvent": 88,
+        "events": 26
+      },
+      "streaming": {
+        "longTasks": 16,
+        "longTaskMs": 1397,
+        "maxLongTask": 137,
+        "maxEvent": 40,
+        "events": 58
+      },
+      "paletteTyping": {
+        "longTasks": 1,
+        "longTaskMs": 88,
+        "maxLongTask": 88,
+        "maxEvent": 120,
+        "events": 80
+      },
+      "endHeap": {
+        "usedMB": 140.1,
+        "dom": 120829
+      },
+      "totalIpc": 30
+    }
+  ],
+  "flows": {
+    "homeHeap": {
+      "usedMB": 5.9,
+      "dom": 789
+    },
+    "idle": {
+      "seconds": 75,
+      "before": {
+        "main": {
+          "rssMB": 216.8,
+          "cpuSec": 0.43,
+          "n": 1
+        },
+        "gpu": {
+          "rssMB": 87.6,
+          "cpuSec": 0.18,
+          "n": 1
+        },
+        "utility": {
+          "rssMB": 44.9,
+          "cpuSec": 0.05,
+          "n": 1
+        },
+        "renderer": {
+          "rssMB": 148.2,
+          "cpuSec": 0.26,
+          "n": 1
+        }
+      },
+      "after": {
+        "main": {
+          "rssMB": 206.9,
+          "cpuSec": 0.57,
+          "n": 1
+        },
+        "gpu": {
+          "rssMB": 87.7,
+          "cpuSec": 0.19,
+          "n": 1
+        },
+        "utility": {
+          "rssMB": 45.1,
+          "cpuSec": 0.06,
+          "n": 1
+        },
+        "renderer": {
+          "rssMB": 148.3,
+          "cpuSec": 0.31,
+          "n": 1
+        }
+      },
+      "ipc": {}
+    },
+    "sidebarInbox": {
+      "ms": 27,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "maxLongTask": 0,
+      "maxEvent": 0,
+      "events": 0
+    },
+    "sidebarQueue": {
+      "ms": 28,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "maxLongTask": 0,
+      "maxEvent": 0,
+      "events": 0
+    },
+    "sidebarIpc": {},
+    "sidebarSearchTyping": {
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "maxLongTask": 0,
+      "maxEvent": 24,
+      "events": 97
+    },
+    "openPr": {
+      "ms": 211,
+      "longTasks": 0,
+      "longTaskMs": 0,
+      "maxLongTask": 0,
+      "maxEvent": 32,
+      "events": 22
+    },
+    "openPrIpc": {
+      "ai:getAnalysisState": {
+        "n": 2,
+        "totalMs": 0.2,
+        "maxMs": 0.2
+      },
+      "scm:markPrSeen": {
+        "n": 1,
+        "totalMs": 1,
+        "maxMs": 1
+      },
+      "chat:list": {
+        "n": 1,
+        "totalMs": 0.1,
+        "maxMs": 0.1
+      },
+      "ai:getProviderStatus": {
+        "n": 1,
+        "totalMs": 102.9,
+        "maxMs": 102.9
+      },
+      "scm:getPullRequestDetail": {
+        "n": 1,
+        "totalMs": 181.4,
+        "maxMs": 181.4
+      }
+    },
+    "conversationHeap": {
+      "usedMB": 8,
+      "dom": 727
+    },
+    "filesTab": {
+      "ms": 921,
+      "longTasks": 4,
+      "longTaskMs": 824,
+      "maxLongTask": 432,
+      "maxEvent": 464,
+      "events": 27
+    },
+    "filesTabHighlighted": {
+      "ms": 2164,
+      "longTasks": 6,
+      "longTaskMs": 1034,
+      "maxLongTask": 432,
+      "maxEvent": 464,
+      "events": 27
+    },
+    "filesIpc": {
+      "ai:getAnalysisState": {
+        "n": 1,
+        "totalMs": 0,
+        "maxMs": 0
+      }
+    },
+    "filesHeap": {
+      "usedMB": 91.5,
+      "dom": 105771
+    },
+    "firstFile": "@@ -0,0 +1,4000 @@1+export const GENERATED_TOKENS = {2+  \"color-0\": { value: \"#0",
+    "scroll": {
+      "frames": 149,
+      "spanMs": 3258,
+      "maxGapMs": 63,
+      "over50": 1,
+      "longTasks": 1,
+      "longTaskMs": 50,
+      "maxLongTask": 50,
+      "maxEvent": 64,
+      "events": 400
+    },
+    "switchSmall": {
+      "ms": 296,
+      "longTasks": 1,
+      "longTaskMs": 82,
+      "maxLongTask": 82,
+      "maxEvent": 104,
+      "events": 27
+    },
+    "switchBig": {
+      "ms": 1065,
+      "longTasks": 4,
+      "longTaskMs": 966,
+      "maxLongTask": 451,
+      "maxEvent": 480,
+      "events": 27
+    },
+    "switchFive": {
+      "ms": 655,
+      "longTasks": 1,
+      "longTaskMs": 70,
+      "maxLongTask": 70,
+      "maxEvent": 96,
+      "events": 89
+    },
+    "sidebarDrag": {
+      "ms": 3437,
+      "longTasks": 38,
+      "longTaskMs": 2869,
+      "maxLongTask": 269,
+      "maxEvent": 88,
+      "events": 26
+    },
+    "streaming": {
+      "longTasks": 16,
+      "longTaskMs": 1392,
+      "maxLongTask": 137,
+      "maxEvent": 40,
+      "events": 58
+    },
+    "paletteTyping": {
+      "longTasks": 1,
+      "longTaskMs": 90,
+      "maxLongTask": 90,
+      "maxEvent": 120,
+      "events": 80
+    },
+    "endHeap": {
+      "usedMB": 140.1,
+      "dom": 120829
+    },
+    "totalIpc": 30
+  }
+}
