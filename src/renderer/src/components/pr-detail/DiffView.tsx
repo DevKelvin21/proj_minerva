@@ -32,6 +32,7 @@ import { SPLIT_DIFF_MIN_WIDTH } from '../../lib/layout'
 import { noPatchMessage } from '../../lib/scm-labels'
 import { useLineHighlights } from '../../hooks/use-line-highlights'
 import type { LayerFocus } from '../../lib/walkthrough'
+import { sameDiffViewProps } from './diff-view-memo'
 import { DiffToolbar } from './DiffToolbar'
 import { SplitDiff } from './SplitDiff'
 import { InlineDiff } from './InlineDiff'
@@ -68,7 +69,12 @@ interface DiffViewProps {
   /** Every thread of the PR; filtered here to this file's. */
   threads: CommentThread[]
   reloadThreads: () => Promise<CommentThread[]>
-  /** Only when the file tree is a drawer (F16/T85): "N files" button in the toolbar. */
+  /**
+   * Only when the file tree is a drawer (F16/T85): "N files" button in the
+   * toolbar. `onToggle` must always do the same thing (toggle the drawer):
+   * the memo compares only `open` and `count`, so a fresh closure per render
+   * does not re-render the diff.
+   */
   fileTreeToggle?: { open: boolean; count: number; onToggle: () => void }
   /**
    * Active walkthrough layer in THIS file (Files tab in layers mode): its
@@ -98,10 +104,10 @@ interface DiffViewProps {
  *
  * Mounted with `key={file.path}`: expanded ranges and hidden threads reset per file.
  *
- * Memoized: the Files tab re-renders on every analysis progress push (its
- * walkthrough hook), and re-rendering a 4,000-line diff per push froze the
- * window while an analysis streamed (docs/perf-2026-12.md). With the default
- * props (no drawer, no layer) nothing here changes between pushes.
+ * Memoized (`sameDiffViewProps`): the Files tab re-renders on every analysis
+ * progress push (its walkthrough hook) and on every pixel of a panel drag,
+ * and re-rendering a 4,000-line diff each time froze the window
+ * (docs/perf-2026-12.md).
  */
 export const DiffView = memo(function DiffView({
   file,
@@ -433,4 +439,4 @@ export const DiffView = memo(function DiffView({
       </div>
     </section>
   )
-})
+}, sameDiffViewProps)
