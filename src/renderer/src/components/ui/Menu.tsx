@@ -1,14 +1,26 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { placeMenu, rovingTarget, type MenuPlacement } from '../../lib/roving-focus'
+import { Icon } from './Icon'
+import { icons } from './icons'
 
 export interface MenuItem {
   key: string
   label: ReactNode
   icon?: ReactNode
   title?: string
+  /**
+   * Makes it a checkable item (`menuitemcheckbox`, a view option such as
+   * "Wrap lines"): `aria-checked` follows it and a tick marks it.
+   */
+  checked?: boolean
+  /** Shown but not pickable (`aria-disabled`); its `title` says why. */
+  disabled?: boolean
   onSelect: () => void
 }
+
+/** Every item role this menu renders (plain and checkable). */
+const ITEM_SELECTOR = '[role="menuitem"], [role="menuitemcheckbox"]'
 
 export interface MenuTriggerProps {
   ref: Ref<HTMLButtonElement>
@@ -74,7 +86,7 @@ export function Menu({ label, items, trigger }: MenuProps): React.JSX.Element {
   // Move focus into the menu once it is in the DOM.
   useEffect(() => {
     if (!focusTarget) return
-    const menuItems = menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]')
+    const menuItems = menuRef.current?.querySelectorAll<HTMLElement>(ITEM_SELECTOR)
     if (!menuItems || menuItems.length === 0) return
     menuItems[focusTarget === 'first' ? 0 : menuItems.length - 1].focus()
   }, [focusTarget])
@@ -111,9 +123,7 @@ export function Menu({ label, items, trigger }: MenuProps): React.JSX.Element {
       close(true)
       return
     }
-    const menuItems = Array.from(
-      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
-    )
+    const menuItems = Array.from(menuRef.current?.querySelectorAll<HTMLElement>(ITEM_SELECTOR) ?? [])
     const current = menuItems.findIndex((el) => el === event.target)
     const target = rovingTarget(event.key, Math.max(current, 0), menuItems.length, 'vertical')
     if (target === null) return
@@ -151,23 +161,34 @@ export function Menu({ label, items, trigger }: MenuProps): React.JSX.Element {
             style={open.placement}
             className="fixed z-50 flex min-w-40 flex-col overflow-y-auto rounded-md border border-border bg-panel py-1 shadow-lg"
           >
-            {items.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                title={item.title}
-                onClick={() => {
-                  close(true)
-                  item.onSelect()
-                }}
-                className="flex min-w-0 items-center gap-2 px-2.5 py-1.5 text-left text-xs text-text hover:bg-border/60 focus:bg-border/60 focus:outline-none"
-              >
-                {item.icon && <span className="shrink-0 text-muted">{item.icon}</span>}
-                <span className="min-w-0 truncate">{item.label}</span>
-              </button>
-            ))}
+            {items.map((item) => {
+              const checkable = item.checked !== undefined
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  role={checkable ? 'menuitemcheckbox' : 'menuitem'}
+                  aria-checked={checkable ? item.checked : undefined}
+                  aria-disabled={item.disabled || undefined}
+                  tabIndex={-1}
+                  title={item.title}
+                  onClick={() => {
+                    if (item.disabled) return
+                    close(true)
+                    item.onSelect()
+                  }}
+                  className="flex min-w-0 items-center gap-2 px-2.5 py-1.5 text-left text-xs text-text hover:bg-border/60 focus:bg-border/60 focus:outline-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                >
+                  {checkable && (
+                    <span className="flex w-3 shrink-0 text-accent">
+                      {item.checked && <Icon icon={icons.check} size="xs" />}
+                    </span>
+                  )}
+                  {item.icon && <span className="shrink-0 text-muted">{item.icon}</span>}
+                  <span className="min-w-0 truncate">{item.label}</span>
+                </button>
+              )
+            })}
           </div>,
           document.body,
         )}

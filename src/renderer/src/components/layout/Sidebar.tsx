@@ -15,7 +15,7 @@ import {
   SIDEBAR_MIN_WIDTH,
   sidebarIsDrawer,
 } from '../../lib/layout'
-import { useAppStore, type SidebarView } from '../../stores/app-store'
+import { sidebarFolded, useAppStore, type SidebarView } from '../../stores/app-store'
 import { QueueView } from '../pr-list/QueueView'
 import { InboxView } from '../pr-list/InboxView'
 import { useUnreadActivityCount } from '../../hooks/use-activity'
@@ -170,7 +170,9 @@ function QueuePane(): React.JSX.Element {
  * activity Inbox. Two shapes by layout tier (F16/T82):
  *
  * - `xl`/`lg`: a docked column (280/240px, draggable), foldable to the 56px
- *   rail (`sidebarCollapsed`, persisted).
+ *   rail (`sidebarCollapsed`, persisted). While a PR is under review it sits
+ *   as the rail so the review gets the room; unfolding it there lasts the
+ *   session (`reviewSidebarExpanded`).
  * - `md`/`sm` (a window tiled to half a screen or less): the rail always,
  *   and the full list as a **drawer overlay** over the page, closed by
  *   default. Measured reason (PLAN.md § F16): with a fixed column, at 960px
@@ -192,15 +194,13 @@ export function Sidebar(): React.JSX.Element | null {
   const isDrawer = sidebarIsDrawer(tier.w)
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
   const closeSidebar = useAppStore((s) => s.closeSidebar)
-  const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed)
-  const walkthroughFocus = useAppStore((s) => s.walkthroughFocus)
+  const folded = useAppStore(sidebarFolded)
   const preferredWidth = useAppStore((s) => s.sidebarWidth)
   const setSidebarWidth = useAppStore((s) => s.setSidebarWidth)
 
-  // The full-screen walkthrough takes the whole window.
-  if (walkthroughFocus) return null
-  // Docked tiers, folded by the toggle / Cmd+B (persisted): the rail.
-  if (!isDrawer && sidebarCollapsed) return <SidebarRail />
+  // Docked tiers, folded (the toggle / Cmd+B on home, persisted; by default
+  // while reviewing, unless unfolded this session): the rail.
+  if (!isDrawer && folded) return <SidebarRail />
   // Drawer tiers, drawer closed: only the rail.
   if (isDrawer && !sidebarOpen) return <SidebarRail />
 

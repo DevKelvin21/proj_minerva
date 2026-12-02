@@ -6,7 +6,6 @@ import type { ChatContextItem } from '../../../../shared/chat'
 import { answerDraft } from '../../lib/chat-draft'
 import type { TFunction } from 'i18next'
 import { contextItemAuthor, contextItemLocation, diffSide } from '../../lib/chat-context'
-import { widthTier } from '../../lib/layout'
 import { useAppStore } from '../../stores/app-store'
 import { Button } from '../ui/Button'
 import { IconButton } from '../ui/IconButton'
@@ -76,9 +75,9 @@ export function AnswerActions({ text, context }: AnswerActionsProps): React.JSX.
 
   function run(target: Target): void {
     target.run()
-    // The panel is an overlay on the narrowest tier: get it out of the way of the draft.
+    // On the narrow tiers the panel is a drawer over the center: get it out of the way of the draft.
     const app = useAppStore.getState()
-    if (widthTier(window.innerWidth) === 'sm' && app.didacticPanelOpen) app.toggleDidacticPanel()
+    app.closeContextDrawer()
   }
 
   async function copy(): Promise<void> {

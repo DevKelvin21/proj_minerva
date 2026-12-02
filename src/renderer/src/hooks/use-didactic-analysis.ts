@@ -9,7 +9,7 @@ interface DidacticAnalysisTarget {
   number: number
 }
 
-interface UseDidacticAnalysisResult {
+export interface UseDidacticAnalysisResult {
   analysis: DidacticAnalysis | null
   /**
    * Snapshot EN VIVO del análisis mientras streamea (T13): `null` hasta que

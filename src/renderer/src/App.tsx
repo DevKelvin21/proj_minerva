@@ -1,7 +1,6 @@
 import { TitleBar } from './components/layout/TitleBar'
 import { Sidebar } from './components/layout/Sidebar'
-import { CenterPane } from './components/layout/CenterPane'
-import { DidacticPanel } from './components/layout/DidacticPanel'
+import { ReviewPane } from './components/review/ReviewPane'
 import { HomeView } from './components/home/HomeView'
 import { SettingsModal } from './components/settings/SettingsModal'
 import { CommandPalette } from './components/layout/CommandPalette'
@@ -12,14 +11,15 @@ import { useOpenActivityFromNotifications } from './hooks/use-activity'
 import { useAppStore } from './stores/app-store'
 
 /**
- * Shell: TitleBar | [Sidebar] | center | [didactic panel]. The center is the
- * home dashboard (`mainView === 'home'`: repos, features, stacks) or the PR
- * review (`CenterPane` + `DidacticPanel`). The Sidebar is a column on wide
- * tiers (foldable to its 56px rail, Cmd/Ctrl+B) and, on narrow ones, the
- * rail with a drawer over the page; its one show/hide toggle is its own.
+ * Shell: TitleBar | [Sidebar] | page. The page is the home dashboard
+ * (`mainView === 'home'`: repos, features, stacks) or the PR review
+ * (`ReviewPane`: PR header, navigator, center, context panel). The Sidebar
+ * is a column on wide tiers (foldable to its 56px rail, Cmd/Ctrl+B; folded
+ * by default while reviewing) and, on narrow ones, the rail with a drawer
+ * over the page; its one show/hide toggle is its own.
  *
  * Going Home keeps the review tree MOUNTED but hidden (`display: none` +
- * `inert`): an unsent comment, the open tab/file/layer and a streaming
+ * `inert`): an unsent comment, the open view/file/layer and a streaming
  * analysis survive "Continue reviewing #n". `inert` keeps the hidden tree
  * out of focus and clicks; its global key listeners (J/K layers, the
  * resource viewer's Esc) check for themselves that the review is on screen.
@@ -57,8 +57,7 @@ function App(): React.JSX.Element {
             inert={onHome}
             aria-hidden={onHome}
           >
-            <CenterPane />
-            <DidacticPanel />
+            <ReviewPane />
           </div>
         )}
       </div>

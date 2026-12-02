@@ -25,10 +25,11 @@ interface LayerContextBarProps {
 }
 
 /**
- * Context strip above the diff while following a walkthrough layer: where we
- * are (layer N of M, cohort), the layer title and AI summary, one chip per
- * file with its line ranges (click to switch file), and the layer diagram
- * when the model emitted one (collapsed by default: the diff is the point).
+ * Header of the layer view, above the diff: where we are (layer N of M,
+ * cohort), the layer title and AI explanation, one chip per file with its
+ * line ranges (click to switch file), and the layer diagram when the model
+ * emitted one (collapsed by default: the diff is the point). A long
+ * explanation scrolls inside it so the diff keeps most of the height.
  */
 export function LayerContextBar({
   entry,
@@ -48,7 +49,7 @@ export function LayerContextBar({
 
   return (
     <div
-      className="flex shrink-0 flex-col gap-1.5 border-b border-border bg-panel/60 px-3 py-2"
+      className="flex max-h-[45%] shrink-0 flex-col gap-1.5 overflow-y-auto border-b border-border bg-panel/60 px-3 py-2"
       data-testid="layer-context"
     >
       <div className="flex items-center gap-2">

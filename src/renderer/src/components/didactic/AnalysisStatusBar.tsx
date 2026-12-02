@@ -5,6 +5,8 @@ import type { AnalysisGenerationInfo } from '../../../../shared/types'
 import type { AnalysisNotice } from '../../lib/analysis-status'
 import { Button } from '../ui/Button'
 import { ActiveModelHint } from './ActiveModelHint'
+import { useLocale } from '../../i18n/use-locale'
+import { formatAbsoluteTime, formatRelativeTime } from '../../lib/relative-time'
 
 /** What the one notice says; `null` = none applies. */
 export type StatusBarNotice =
@@ -18,6 +20,10 @@ interface AnalysisStatusBarProps {
   /** Disables the button while an analysis runs. */
   busy: boolean
   onRegenerate: () => void
+  /** When the analysis on screen was written ("Analyzed 3 minutes ago"); absent while it streams. */
+  generatedAt?: string
+  /** Extra controls after the regenerate button (the detached-window pop-out). */
+  actions?: React.ReactNode
 }
 
 /**
@@ -33,8 +39,11 @@ export function AnalysisStatusBar({
   notice,
   busy,
   onRegenerate,
+  generatedAt,
+  actions,
 }: AnalysisStatusBarProps): React.JSX.Element {
   const { t } = useTranslation()
+  const { locale } = useLocale()
   const label =
     notice?.kind === 'commits'
       ? t('didactic.analysis.update')
@@ -55,6 +64,15 @@ export function AnalysisStatusBar({
       }
     >
       <div className="flex min-w-0 items-center gap-2">
+        {generatedAt && (
+          <span
+            className="shrink-0 text-[11px] text-muted"
+            title={formatAbsoluteTime(generatedAt, locale)}
+            data-testid="analysis-generated-at"
+          >
+            {t('didactic.analysis.analyzedAt', { when: formatRelativeTime(generatedAt, locale) })}
+          </span>
+        )}
         <ActiveModelHint generatedWith={generatedWith} />
         <Button
           size="xs"
@@ -74,6 +92,7 @@ export function AnalysisStatusBar({
         >
           {label}
         </Button>
+        {actions}
       </div>
       {notice && (
         <p className="flex min-w-0 items-start gap-1.5 text-[11px] leading-snug text-text">

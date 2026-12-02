@@ -1,9 +1,10 @@
 /**
- * Pure helpers for the guided walkthrough ("Layers" view of the Files tab):
- * finding the `walkthrough` section of an analysis, flattening cohorts into a
- * navigable list, resolving a layer's files against the PR's real file list
- * and turning its line ranges into the diff position keys the diff bodies
- * highlight (`lineThreadKey`, side + line). No React, no I/O.
+ * Pure helpers for the guided walkthrough (the review navigator's layers and
+ * the layer view): finding the `walkthrough` section of an analysis,
+ * flattening cohorts into a navigable list, resolving a layer's files against
+ * the PR's real file list, turning its line ranges into the diff position
+ * keys the diff bodies highlight (`lineThreadKey`, side + line) and cutting a
+ * diff down to those lines. No React, no I/O.
  */
 import type { DraftDidacticSection } from '../../../shared/events'
 import type {
@@ -16,6 +17,8 @@ import type {
   WalkthroughLineRange,
 } from '../../../shared/types'
 import { lineThreadKey, type LineSide } from './line-threads'
+import type { DiffHunk, DiffLine } from './diff-parser'
+import { linePositions } from './diff-threads'
 
 /** Position of a layer inside the walkthrough (both 0-based). */
 export interface LayerRef {
@@ -152,4 +155,99 @@ export function rangeLineCount(ranges: readonly WalkthroughLineRange[]): number 
 export function layerThreadCount(layer: WalkthroughLayer, threads: readonly CommentThread[]): number {
   const paths = new Set(layer.files.map((f) => f.path))
   return threads.filter((thread) => thread.path !== undefined && paths.has(thread.path)).length
+}
+
+/** Unchanged lines kept around a layer's lines when the diff shows only them. */
+export const LAYER_CONTEXT_LINES = 2
+
+/**
+ * The hunks cut down to the lines a layer covers (`keys`, see `layerFocus`)
+ * plus `margin` lines around them, split where the kept lines stop being
+ * contiguous (each piece gets its own `@@` header). A deletion run belongs to
+ * the layer when the line right before or after it does: layer ranges are
+ * new-file lines, and the lines a change removed have none. Empty `keys`
+ * (a whole-file reference) keeps the hunks as they are.
+ */
+export function layerHunks(
+  hunks: readonly DiffHunk[],
+  keys: ReadonlySet<string>,
+  margin: number = LAYER_CONTEXT_LINES,
+): DiffHunk[] {
+  if (keys.size === 0) return [...hunks]
+  const result: DiffHunk[] = []
+  for (const hunk of hunks) {
+    const lines = hunk.lines
+    const inLayer = lines.map((line) => linePositions(line).some((key) => keys.has(key)))
+    // Deletion runs follow their neighbours.
+    for (let i = 0; i < lines.length; ) {
+      if (lines[i].kind !== 'del' || inLayer[i]) {
+        i++
+        continue
+      }
+      let end = i
+      while (end < lines.length && lines[end].kind === 'del') end++
+      const touches = (i > 0 && inLayer[i - 1]) || (end < lines.length && inLayer[end])
+      if (touches) for (let j = i; j < end; j++) inLayer[j] = true
+      i = end
+    }
+    const keep = inLayer.map((_, i) =>
+      inLayer.slice(Math.max(0, i - margin), Math.min(lines.length, i + margin + 1)).some(Boolean),
+    )
+    let oldNext = hunk.oldStart
+    let newNext = hunk.newStart
+    let piece: DiffLine[] = []
+    let pieceOld = 0
+    let pieceNew = 0
+    const flush = (): void => {
+      if (piece.length === 0) return
+      const oldLines = piece.filter((line) => line.kind !== 'add').length
+      const newLines = piece.filter((line) => line.kind !== 'del').length
+      const oldStart = oldLines === 0 ? pieceOld - 1 : pieceOld
+      const newStart = newLines === 0 ? pieceNew - 1 : pieceNew
+      result.push({
+        header: '@@ -' + oldStart + ',' + oldLines + ' +' + newStart + ',' + newLines + ' @@',
+        oldStart,
+        oldLines,
+        newStart,
+        newLines,
+        lines: piece,
+      })
+      piece = []
+    }
+    lines.forEach((line, i) => {
+      if (keep[i]) {
+        if (piece.length === 0) {
+          pieceOld = oldNext
+          pieceNew = newNext
+        }
+        piece.push(line)
+      } else {
+        flush()
+      }
+      if (line.kind !== 'add') oldNext++
+      if (line.kind !== 'del') newNext++
+    })
+    flush()
+  }
+  return result
+}
+
+/**
+ * Threads anchored inside a layer: on one of its files, on a line its ranges
+ * cover (any line of a whole-file reference, and file-level threads).
+ */
+export function layerThreads(
+  layer: WalkthroughLayer,
+  threads: readonly CommentThread[],
+): CommentThread[] {
+  const byPath = new Map(layer.files.map((ref) => [ref.path, ref] as const))
+  return threads.filter((thread) => {
+    if (thread.path === undefined) return false
+    const ref = byPath.get(thread.path)
+    if (!ref) return false
+    if (ref.ranges.length === 0 || thread.line === undefined) return true
+    const line = thread.line
+    const end = thread.lineEnd ?? line
+    return ref.ranges.some((range) => line <= range.end && end >= range.start)
+  })
 }

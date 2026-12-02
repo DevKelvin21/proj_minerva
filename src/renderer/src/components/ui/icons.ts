@@ -13,6 +13,7 @@
  * see `ScmProviderIcon` / `AiProviderIcon` and `provider-marks.ts`.
  */
 import {
+  Activity,
   Archive,
   ArrowDownToLine,
   ArrowLeft,
@@ -55,6 +56,7 @@ import {
   FolderTree,
   Funnel,
   GitBranch,
+  GitCommitHorizontal,
   GitMerge,
   GitPullRequest,
   GitPullRequestArrow,
@@ -67,9 +69,11 @@ import {
   Info,
   Languages,
   Layers,
+  LayoutDashboard,
   Lightbulb,
   Link,
   List,
+  ListChecks,
   ListTodo,
   LoaderCircle,
   LogIn,
@@ -85,6 +89,9 @@ import {
   Palette,
   PanelLeft,
   PanelLeftClose,
+  PanelLeftDashed,
+  PanelRight,
+  PanelRightClose,
   Pencil,
   Play,
   PlugZap,
@@ -100,6 +107,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Square,
+  SquareMousePointer,
   Sun,
   Tag,
   Terminal,
@@ -160,6 +168,12 @@ export const icons = {
   sidebar: PanelLeft,
   /** Hide the sidebar. */
   sidebarCollapse: PanelLeftClose,
+  /** Show or hide the review navigator (Layers | Files). */
+  navigator: PanelLeftDashed,
+  /** Show the review's context panel (Activity / This layer / Ask AI). */
+  contextPanel: PanelRight,
+  /** Hide the review's context panel. */
+  contextPanelHide: PanelRightClose,
   /** Open something larger (diagram full view). */
   expand: Maximize2,
   /** Opens outside this view (browser, detached window). */
@@ -274,6 +288,16 @@ export const icons = {
   orphan: GitPullRequestArrow,
   /** A branch. */
   branch: GitBranch,
+  /** A commit, or a PR's commits. */
+  commit: GitCommitHorizontal,
+  /** The review's Overview (the PR at a glance). */
+  overview: LayoutDashboard,
+  /** The PR's activity timeline. */
+  activity: Activity,
+  /** Review points: what the reviewer should check. */
+  reviewPoints: ListChecks,
+  /** A part of a diagram the reviewer picked. */
+  selection: SquareMousePointer,
   /** A stack of dependent PRs. */
   stack: Layers,
   /** The guided walkthrough (a route through the PR's layers; not `stack`). */

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { RepoRef, WalkthroughCohort } from '../../../shared/types'
-import { useDidacticAnalysis } from './use-didactic-analysis'
+import { useDidacticAnalysis, type UseDidacticAnalysisResult } from './use-didactic-analysis'
 import { findWalkthrough } from '../lib/walkthrough'
 
 export type WalkthroughStatus =
@@ -27,20 +27,18 @@ export interface UseWalkthroughResult {
 }
 
 /**
- * The guided walkthrough of a PR for the Files tab, derived from the same
- * didactic analysis the right panel shows (one LLM call serves both). Piggybacks
- * on `useDidacticAnalysis`: it auto-attaches to a cached or in-flight analysis
- * and only starts one when the user asks (`analyze`).
+ * The guided walkthrough of a didactic analysis (final or streaming): its
+ * cohorts and where it stands. Pure over the analysis hook's result, so the
+ * review (one shared analysis) and the command palette read it the same way.
  */
-export function useWalkthrough(repo: RepoRef, number: number): UseWalkthroughResult {
-  const { analysis, streamingSections, checkingCache, loading, error, analyze, reanalyze } =
-    useDidacticAnalysis({ repo, number })
-
-  const section = useMemo(
-    () => findWalkthrough(analysis?.sections ?? streamingSections ?? []),
-    [analysis, streamingSections],
-  )
-
+export function walkthroughOf(
+  result: Pick<
+    UseDidacticAnalysisResult,
+    'analysis' | 'streamingSections' | 'checkingCache' | 'loading' | 'error' | 'analyze' | 'reanalyze'
+  >,
+  section: ReturnType<typeof findWalkthrough>,
+): UseWalkthroughResult {
+  const { analysis, streamingSections, checkingCache, loading, error, analyze, reanalyze } = result
   let status: WalkthroughStatus
   if (error) status = 'error'
   else if (analysis) status = section ? 'ready' : 'missing'
@@ -57,4 +55,21 @@ export function useWalkthrough(repo: RepoRef, number: number): UseWalkthroughRes
     // anything else is a plain analyze (cache miss or in-flight join).
     analyze: status === 'missing' ? reanalyze : analyze,
   }
+}
+
+/**
+ * The guided walkthrough of a PR outside the review tree (the command
+ * palette's layer jumps), derived from the same didactic analysis the review
+ * shows (one LLM call serves both). Piggybacks on `useDidacticAnalysis`: it
+ * auto-attaches to a cached or in-flight analysis and only starts one when
+ * asked (`analyze`).
+ */
+export function useWalkthrough(repo: RepoRef, number: number): UseWalkthroughResult {
+  const result = useDidacticAnalysis({ repo, number })
+  const { analysis, streamingSections } = result
+  const section = useMemo(
+    () => findWalkthrough(analysis?.sections ?? streamingSections ?? []),
+    [analysis, streamingSections],
+  )
+  return walkthroughOf(result, section)
 }

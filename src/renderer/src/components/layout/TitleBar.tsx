@@ -5,16 +5,12 @@ import { useAppStore } from '../../stores/app-store'
 import { useLayoutTier } from '../../hooks/use-layout-tier'
 import { useUpdater } from '../../hooks/use-updater'
 import { MOD_KEY_LABEL } from '../../lib/platform'
-import { Button } from '../ui/Button'
+import { reviewColumnsAreDrawers } from '../../lib/layout'
 import { IconButton } from '../ui/IconButton'
 import { Kbd } from '../ui/Kbd'
 import { AccountsMenu, ScmAttentionChips, type AuthChipDensity } from './ScmAuthChips'
 import { AiStatusChip } from './AiStatusChip'
 import { TitleBarLocation } from './TitleBarLocation'
-import { WalkthroughProgress } from './WalkthroughProgress'
-
-/** Key names read the same in every language. */
-const ESC_KEY = 'Esc'
 
 /**
  * Settings gear, with a discreet dot when an update is available or
@@ -95,16 +91,15 @@ function CommandBarButton({ size }: { size: 'wide' | 'short' | 'icon' }): React.
  */
 export function TitleBar(): React.JSX.Element {
   const { t } = useTranslation()
-  const didacticPanelOpen = useAppStore((s) => s.didacticPanelOpen)
-  const toggleDidacticPanel = useAppStore((s) => s.toggleDidacticPanel)
+  const tier = useLayoutTier()
+  const drawers = reviewColumnsAreDrawers(tier.w)
+  const contextPanelShown = useAppStore((s) =>
+    drawers ? s.contextDrawerOpen : s.contextPanelOpen,
+  )
+  const toggleContextPanel = useAppStore((s) => s.toggleContextPanel)
   const mainView = useAppStore((s) => s.mainView)
   const goHome = useAppStore((s) => s.goHome)
   const selectedPr = useAppStore((s) => s.selectedPr)
-  const focusPr = useAppStore((s) =>
-    s.walkthroughFocus && s.mainView === 'review' ? s.selectedPr : null,
-  )
-  const closeFocus = useAppStore((s) => s.closeWalkthroughFocus)
-  const tier = useLayoutTier()
 
   const compact = tier.w === 'md' || tier.w === 'sm'
   const authDensity: AuthChipDensity =
@@ -120,59 +115,37 @@ export function TitleBar(): React.JSX.Element {
           'max(8px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)))',
       }}
     >
-      {/* Full-screen walkthrough: one way out (Esc too) instead of the navigation. */}
-      {focusPr ? (
-        <Button
-          variant="ghost"
-          size="md"
-          onClick={closeFocus}
-          data-testid="walkthrough-exit"
-          // Narrow: the label is hidden, so it moves to the name and the tooltip.
-          aria-label={tier.w === 'sm' ? t('prDetail.focus.exit') : undefined}
-          title={tier.w === 'sm' ? t('prDetail.focus.exit') : undefined}
-          icon={<Icon icon={icons.back} size="md" />}
-        >
-          {tier.w !== 'sm' && t('prDetail.focus.exit')}
-          <Kbd>{ESC_KEY}</Kbd>
-        </Button>
-      ) : (
-        <IconButton
-          icon={<Icon icon={icons.home} size="md" />}
-          label={t('layout.titleBar.home')}
-          active={mainView === 'home'}
-          onClick={goHome}
-          data-testid="home-button"
-        />
-      )}
+      <IconButton
+        icon={<Icon icon={icons.home} size="md" />}
+        label={t('layout.titleBar.home')}
+        active={mainView === 'home'}
+        onClick={goHome}
+        data-testid="home-button"
+      />
 
       <span className="mx-1.5 h-5 w-px shrink-0 bg-border" aria-hidden />
 
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <TitleBarLocation compact={compact || focusPr !== null} />
-        {focusPr && (
-          <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-text">
-            <Icon icon={icons.breadcrumb} size="sm" className="text-muted/60" />
-            {t('prDetail.focus.title')}
-          </span>
-        )}
+        <TitleBarLocation compact={compact} />
         {/* Centered in the free band on wide windows, inline when it would collide. */}
         <div
           className={`flex min-w-0 shrink justify-end ${commandSize === 'wide' ? 'mx-auto' : 'ml-auto'}`}
         >
-          {focusPr ? <WalkthroughProgress pr={focusPr} /> : <CommandBarButton size={commandSize} />}
+          <CommandBarButton size={commandSize} />
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 pl-2">
         <ScmAttentionChips density={authDensity} />
         <AiStatusChip compact={tier.w !== 'xl'} />
-        {/* The didactic panel only exists in the review view. */}
-        {mainView === 'review' && !focusPr && selectedPr && (
+        {/* The review's context panel (Activity / This layer / Ask AI) only exists in the review. */}
+        {mainView === 'review' && selectedPr && (
           <IconButton
-            icon={<Icon icon={icons.ai} size="md" />}
+            icon={<Icon icon={icons.contextPanel} size="md" />}
             label={t('layout.titleBar.didacticPanel')}
-            active={didacticPanelOpen}
-            onClick={toggleDidacticPanel}
+            active={contextPanelShown}
+            onClick={toggleContextPanel}
+            data-testid="context-panel-toggle"
           />
         )}
         <AccountsMenu />
