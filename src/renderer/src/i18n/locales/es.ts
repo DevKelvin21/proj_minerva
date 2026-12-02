@@ -241,20 +241,11 @@ export const es: MessageShape<typeof en> = {
       openSettings: 'Abrir configuración',
     },
     center: {
-      tabsLabel: 'Vistas del pull request',
       choosePrTitle: 'Elige un Pull Request',
       choosePrHint:
         'Selecciona un PR de la lista de la izquierda para ver su conversación y sus archivos.',
       loadFailed: 'No se pudo cargar el PR',
       loading: 'Cargando PR…',
-      tabs: {
-        conversation: 'Conversación',
-        files: 'Archivos',
-        filesWithCount: 'Archivos ({{count}})',
-        comments: 'Comentarios',
-        commentsOpen_one: 'Comentarios · {{count}} abierto',
-        commentsOpen_other: 'Comentarios · {{count}} abiertos',
-      },
     },
   },
   prList: {
@@ -285,7 +276,6 @@ export const es: MessageShape<typeof en> = {
   },
   prDetail: {
     review: {
-      review: 'Revisar',
       yourVote: 'Tu voto: {{vote}}',
       title: 'Revisar el PR #{{number}}',
       head: 'Revisando el head {{sha}}',
@@ -322,10 +312,6 @@ export const es: MessageShape<typeof en> = {
       },
     },
     merge: {
-      merge: 'Hacer merge',
-      complete: 'Completar',
-      options: 'Opciones de merge',
-      quickTitle: 'Merge con {{strategy}} (Minerva pregunta antes de escribir)',
       title: 'Merge del PR #{{number}}',
       titleComplete: 'Completar el PR #{{number}}',
       branches: '{{from}} → {{to}} · head {{sha}}',
@@ -402,29 +388,15 @@ export const es: MessageShape<typeof en> = {
       },
     },
     focus: {
-      title: 'Recorrido',
-      exit: 'Salir del recorrido',
-      previous: 'Anterior',
       next: 'Siguiente capa',
-      thisLayer: 'Esta capa',
       verdictsLabel: 'Tu veredicto sobre esta capa',
       judged_one: '{{count}} de {{total}} capas evaluadas',
       judged_other: '{{count}} de {{total}} capas evaluadas',
-      finish: 'Listo',
-      progress: 'Capa {{current}} de {{total}}',
-      progressNone: '{{total}} capas',
     },
     header: {
-      walkthrough: 'Recorrido',
       summary: {
         approvals_one: 'Aprobado por {{approved}} de {{count}}',
         approvals_other: 'Aprobado por {{approved}} de {{count}}',
-        checksPassed_one: '{{count}} check pasó',
-        checksPassed_other: '{{count}} checks pasaron',
-        checksFailing_one: '{{count}} check falla',
-        checksFailing_other: '{{count}} checks fallan',
-        checksPending_one: '{{count}} check pendiente',
-        checksPending_other: '{{count}} checks pendientes',
       },
       changeTargetBranch: 'Cambiar rama destino…',
       commitCount_one: '{{count}} commit',
@@ -435,8 +407,6 @@ export const es: MessageShape<typeof en> = {
       workItems: 'Work items',
       labels: 'Etiquetas',
       tags: 'Etiquetas',
-      draft: 'Borrador',
-      details: 'Detalles',
       autoComplete: 'Autocompletar activado por {{name}}',
       autoCompleteTitle:
         'Este pull request se completa solo en cuanto pasen todas las directivas obligatorias.',
@@ -481,8 +451,6 @@ export const es: MessageShape<typeof en> = {
       fileCount_other: '{{count}} archivos',
       treeView: 'Vista de árbol',
       listView: 'Vista de lista',
-      layersView: 'Vista por capas (recorrido guiado)',
-      drawerLabel: 'Archivos modificados',
     },
     layers: {
       verdict: {
@@ -504,10 +472,6 @@ export const es: MessageShape<typeof en> = {
       failed: 'El análisis falló: {{error}}',
       defaultCohort: 'Cambios',
       unassigned: 'Sin capa asignada',
-      fileCount_one: '{{count}} archivo',
-      fileCount_other: '{{count}} archivos',
-      commentCount_one: '{{count}} comentario',
-      commentCount_other: '{{count}} comentarios',
       layerOf: 'Capa {{index}} de {{total}}',
       previous: 'Capa anterior (K)',
       next: 'Capa siguiente (J)',
@@ -622,7 +586,7 @@ export const es: MessageShape<typeof en> = {
       commentCount_other: '{{count}} comentarios',
       statusError: 'No se pudo cambiar el estado: {{error}}',
       statusLabel: 'Estado del hilo',
-      showLineInFiles: 'Mostrar esta línea en la pestaña Archivos',
+      showLineInFiles: 'Mostrar esta línea en su archivo',
       outdated: 'Desactualizado',
       outdatedTitle: 'Se dejó en una versión anterior del código',
       copyLink: 'Copiar el enlace al comentario en {{provider}}',
@@ -644,7 +608,7 @@ export const es: MessageShape<typeof en> = {
       originalUnavailable: 'líneas originales no disponibles',
       mayHaveChanged: 'el código puede haber cambiado desde entonces',
       needsLine:
-        'Las sugerencias necesitan una línea de código: comenta una línea en la pestaña Archivos.',
+        'Las sugerencias necesitan una línea de código: comenta una línea de un archivo.',
       oldSideComment:
         'Las sugerencias cambian la versión nueva del archivo; este comentario está en la anterior.',
       noText: 'El archivo no tiene texto sobre el cual sugerir.',
@@ -697,15 +661,6 @@ export const es: MessageShape<typeof en> = {
     },
   },
   chat: {
-    panel: {
-      title: 'IA',
-      tabsLabel: 'Vistas del panel de IA',
-      tabs: {
-        ask: 'Preguntar',
-        analysis: 'Análisis',
-      },
-    },
-    noPr: 'Abre un pull request para preguntar sobre él.',
     empty: {
       title: 'Pregunta sobre este pull request',
       hint: 'Agrega líneas desde el diff o hilos de comentarios desde cualquier pestaña, o simplemente pregunta sobre el PR.',
@@ -1315,10 +1270,7 @@ export const es: MessageShape<typeof en> = {
       data: 'Datos',
     },
     panel: {
-      close: 'Cerrar panel de IA',
       openInWindow: 'Abrir en ventana',
-      resize: 'Redimensionar panel de IA',
-      resizeHint: 'Arrastra para redimensionar; doble clic restaura el ancho por defecto',
     },
     placeholder: {
       intro: 'Minerva lee el PR en su commit y te lo explica:',
@@ -1339,8 +1291,7 @@ export const es: MessageShape<typeof en> = {
       cloud: 'Infraestructura cloud',
     },
     walkthrough: {
-      hint: 'Síguelo en la pestaña Archivos, vista por capas: cada capa resalta las líneas que cubre.',
-      openLayer: 'Abrir la capa {{index}} en la pestaña Archivos',
+      hint: 'Síguelo en la ventana de revisión: el navegador lista estas capas y cada una muestra solo las líneas que cubre.',
       fileCount_one: '{{count}} archivo',
       fileCount_other: '{{count}} archivos',
       withDiagram: 'con diagrama',

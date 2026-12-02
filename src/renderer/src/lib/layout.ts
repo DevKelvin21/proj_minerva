@@ -2,7 +2,7 @@
  * Reglas de layout responsivo (F16) en UN solo lugar: cortes de tier, anchos
  * de la sidebar y clamp de las columnas del review. Vive en `lib/` (no en el hook ni
  * en el store) porque lo consumen los tres: `use-layout-tier.ts` para
- * clasificar, `app-store.ts` al arrastrar el panel y `DidacticPanel` al
+ * clasificar, `app-store.ts` al arrastrar el panel y `ContextPanel` al
  * pintarlo — si el clamp del arrastre y el del render no fueran la MISMA
  * función, el panel "saltaría" al soltar.
  *

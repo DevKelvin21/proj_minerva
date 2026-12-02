@@ -28,7 +28,7 @@ export function DidacticWindowApp({ target }: DidacticWindowAppProps): React.JSX
   const prLabel = target.repo.fullName + '#' + target.number
   // T42 (Issue 2): esta ventana no recibe el `PullRequestSummary` (solo
   // `repo`+`number`+`title` en el hash), así que no tiene `headSha` gratis
-  // como `DidacticPanel` — un fetch liviano y único al montar lo consigue.
+  // como la revisión — un fetch liviano y único al montar lo consigue.
   const { headSha: currentHeadSha } = usePrHeadSha(target.repo, target.number)
   // F16/T87: esta ventana admite 520px de ancho (tiling de tres columnas), donde
   // `p-6` + título de 18px desperdiciaban buena parte del renglón.

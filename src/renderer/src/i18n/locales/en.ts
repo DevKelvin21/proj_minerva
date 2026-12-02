@@ -240,19 +240,10 @@ export const en = {
       openSettings: 'Open settings',
     },
     center: {
-      tabsLabel: 'Pull request views',
       choosePrTitle: 'Choose a pull request',
       choosePrHint: 'Select a PR from the list on the left to see its conversation and files.',
       loadFailed: 'Could not load the PR',
       loading: 'Loading PR…',
-      tabs: {
-        conversation: 'Conversation',
-        files: 'Files',
-        filesWithCount: 'Files ({{count}})',
-        comments: 'Comments',
-        commentsOpen_one: 'Comments · {{count}} open',
-        commentsOpen_other: 'Comments · {{count}} open',
-      },
     },
   },
   prList: {
@@ -283,7 +274,6 @@ export const en = {
   },
   prDetail: {
     review: {
-      review: 'Review',
       yourVote: 'Your vote: {{vote}}',
       title: 'Review PR #{{number}}',
       head: 'Reviewing head {{sha}}',
@@ -320,10 +310,6 @@ export const en = {
       },
     },
     merge: {
-      merge: 'Merge',
-      complete: 'Complete',
-      options: 'Merge options',
-      quickTitle: 'Merge with {{strategy}} (Minerva asks before writing)',
       title: 'Merge PR #{{number}}',
       titleComplete: 'Complete PR #{{number}}',
       branches: '{{from}} → {{to}} · head {{sha}}',
@@ -400,29 +386,15 @@ export const en = {
       },
     },
     focus: {
-      title: 'Walkthrough',
-      exit: 'Exit walkthrough',
-      previous: 'Previous',
       next: 'Next layer',
-      thisLayer: 'This layer',
       verdictsLabel: 'Your verdict on this layer',
       judged_one: '{{count}} of {{total}} layers judged',
       judged_other: '{{count}} of {{total}} layers judged',
-      finish: 'Done',
-      progress: 'Layer {{current}} of {{total}}',
-      progressNone: '{{total}} layers',
     },
     header: {
-      walkthrough: 'Walkthrough',
       summary: {
         approvals_one: '{{approved}} of {{count}} approved',
         approvals_other: '{{approved}} of {{count}} approved',
-        checksPassed_one: '{{count}} check passed',
-        checksPassed_other: '{{count}} checks passed',
-        checksFailing_one: '{{count}} check failing',
-        checksFailing_other: '{{count}} checks failing',
-        checksPending_one: '{{count}} check pending',
-        checksPending_other: '{{count}} checks pending',
       },
       changeTargetBranch: 'Change target branch…',
       commitCount_one: '{{count}} commit',
@@ -433,8 +405,6 @@ export const en = {
       workItems: 'Work items',
       labels: 'Labels',
       tags: 'Tags',
-      draft: 'Draft',
-      details: 'Details',
       autoComplete: 'Auto-complete set by {{name}}',
       autoCompleteTitle: 'This pull request completes on its own once every required policy passes.',
       autoMergeSetBy: 'Auto-merge enabled by {{name}}',
@@ -478,8 +448,6 @@ export const en = {
       fileCount_other: '{{count}} files',
       treeView: 'Tree view',
       listView: 'List view',
-      layersView: 'Layers view (guided walkthrough)',
-      drawerLabel: 'Changed files',
     },
     layers: {
       verdict: {
@@ -501,10 +469,6 @@ export const en = {
       failed: 'The analysis failed: {{error}}',
       defaultCohort: 'Changes',
       unassigned: 'Not covered by any layer',
-      fileCount_one: '{{count}} file',
-      fileCount_other: '{{count}} files',
-      commentCount_one: '{{count}} comment',
-      commentCount_other: '{{count}} comments',
       layerOf: 'Layer {{index}} of {{total}}',
       previous: 'Previous layer (K)',
       next: 'Next layer (J)',
@@ -619,7 +583,7 @@ export const en = {
       commentCount_other: '{{count}} comments',
       statusError: 'Could not change the status: {{error}}',
       statusLabel: 'Thread status',
-      showLineInFiles: 'Show this line in the Files tab',
+      showLineInFiles: 'Show this line in its file',
       outdated: 'Outdated',
       outdatedTitle: 'Left on an earlier version of the code',
       copyLink: 'Copy link to the comment on {{provider}}',
@@ -640,7 +604,7 @@ export const en = {
       removeLines: '(remove these lines)',
       originalUnavailable: 'original lines unavailable',
       mayHaveChanged: 'the code may have changed since',
-      needsLine: 'Suggestions need a line of code: comment on a line in the Files tab.',
+      needsLine: 'Suggestions need a line of code: comment on a line of a file.',
       oldSideComment:
         'Suggestions change the new version of the file; this comment is on the old one.',
       noText: 'The file has no text to suggest on.',
@@ -689,15 +653,6 @@ export const en = {
     },
   },
   chat: {
-    panel: {
-      title: 'AI',
-      tabsLabel: 'AI panel views',
-      tabs: {
-        ask: 'Ask',
-        analysis: 'Analysis',
-      },
-    },
-    noPr: 'Open a pull request to ask about it.',
     empty: {
       title: 'Ask about this pull request',
       hint: 'Add lines from the diff or comment threads from any tab, or just ask about the PR.',
@@ -1303,10 +1258,7 @@ export const en = {
       data: 'Data',
     },
     panel: {
-      close: 'Close AI panel',
       openInWindow: 'Open in window',
-      resize: 'Resize AI panel',
-      resizeHint: 'Drag to resize; double-click restores the default width',
     },
     placeholder: {
       intro: 'Minerva reads the PR at its commit and explains it:',
@@ -1327,8 +1279,7 @@ export const en = {
       cloud: 'Cloud infrastructure',
     },
     walkthrough: {
-      hint: 'Follow it in the Files tab, Layers view: each layer highlights the lines it covers.',
-      openLayer: 'Open layer {{index}} in the Files tab',
+      hint: 'Follow it in the review window: the navigator lists these layers, and each one shows only the lines it covers.',
       fileCount_one: '{{count}} file',
       fileCount_other: '{{count}} files',
       withDiagram: 'with diagram',

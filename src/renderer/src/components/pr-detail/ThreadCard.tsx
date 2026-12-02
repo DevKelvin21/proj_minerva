@@ -37,7 +37,7 @@ interface ThreadCardProps {
   thread: CommentThread
   /** Default: collapsed when the thread is no longer open (resolved, closed, won't fix…). */
   collapsedByDefault?: boolean
-  /** Makes `path:line` a link (jump to the Files tab). */
+  /** Makes `path:line` a link (jump to that line in the file view). */
   onNavigateToLine?: () => void
   /** Extra controls at the right of the header (e.g. "hide" in the diff). */
   extraHeaderContent?: React.ReactNode
@@ -116,7 +116,7 @@ function PathLabel({ path, lines }: { path: string; lines: string | null }): Rea
  * The sparkle adds the thread to the side panel's chat draft as a chip (its
  * comments are the context; a PR-level thread too), and removes it when
  * clicked again. It is the same toggle in the diff, the Conversation tab and
- * the Comments tab: while the thread is in the draft it is pressed and the
+ * the Conversation: while the thread is in the draft it is pressed and the
  * card is outlined in every view; with the draft full it can't add, and its
  * tooltip says why. "Use as reply" in the chat lands here as the app store's
  * `replyRequest`: the thread opens and the answer goes in its reply box,

@@ -211,7 +211,7 @@ export function Sidebar(): React.JSX.Element | null {
     : 'flex w-full min-w-0 flex-col border-r border-border bg-panel'
 
   const aside = (
-    <aside aria-label={t('layout.sidebar.ariaLabel')} className={asideClass}>
+    <aside aria-label={t('layout.sidebar.ariaLabel')} className={asideClass} data-testid="pr-list">
       {/* Scrolls on its own so the footer toggle never scrolls away (and the
           Inbox's sticky toast stays above it). */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">

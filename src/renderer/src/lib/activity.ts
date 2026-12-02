@@ -39,7 +39,7 @@ export function groupActivity(items: readonly ActivityItem[]): ActivityGroup[] {
 }
 
 /**
- * Where an item opens: a line comment at its line in the Files tab, any
+ * Where an item opens: a line comment at its line in the file view, any
  * other comment (conversation, file-level, outdated) highlighted in the
  * Conversation tab; an orphan (its header offers the fix), a vote or a
  * review request on the PR itself.

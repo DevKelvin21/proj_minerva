@@ -105,8 +105,8 @@ function ReviewHeaderBody({
     : t('reviewLayout.header.branches', { head: shortRef(pr.headRef), base: shortRef(pr.baseRef) })
 
   return (
-    <div className="shrink-0 border-b border-border bg-panel">
-      <header
+    <header className="shrink-0 border-b border-border bg-panel">
+      <div
         ref={ref}
         className="flex h-[42px] min-w-0 items-center gap-2 px-3"
         data-testid="review-header"
@@ -172,7 +172,7 @@ function ReviewHeaderBody({
           </span>
         )}
         <SubmitReviewMenu pr={pr} compact={compactAction} />
-      </header>
+      </div>
       {(panelOpen || editingBase) && (
         <div className="flex flex-col gap-2 px-3 pb-2.5" data-testid="stack-panel">
           <StackContext pr={pr} />
@@ -206,6 +206,6 @@ function ReviewHeaderBody({
       <div className="px-3 pb-2 empty:hidden">
         <RetargetNote onlyFor={prKey(pr.repo, pr.number)} />
       </div>
-    </div>
+    </header>
   )
 }

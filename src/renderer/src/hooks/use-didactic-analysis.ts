@@ -106,8 +106,8 @@ function toErrorMessage(error: unknown): string {
  * Este hook asume que `target` es estable mientras el componente que lo usa
  * esté montado: NO resetea su propio estado si `target` cambia en caliente.
  * Para "volver al placeholder al cambiar de PR", quien lo consume debe
- * remontar el componente con un `key` distinto por PR (`DidacticPanel` usa
- * `key={selectedPr.id}` en `DidacticAnalysisArea`) — es el patrón que React
+ * remontar el componente con un `key` distinto por PR (`ReviewPane` monta
+ * la revisión con `key={prKey(...)}`, la ventana desacoplada por hash) — es el patrón que React
  * recomienda para resetear todo el estado de una entidad de una vez, y evita
  * los antipatrones que el linter de hooks marca ahora (`set-state-in-effect`
  * para resets vía efecto, `refs` para comparar "valor anterior" en el

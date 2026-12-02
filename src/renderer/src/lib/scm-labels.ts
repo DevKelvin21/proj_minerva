@@ -108,7 +108,7 @@ export function threadStatusBadge(
 }
 
 /**
- * Banner of a Files tab whose list the provider capped (`filesTruncated`).
+ * Banner of a file view whose list the provider capped (`filesTruncated`).
  * `total` is the true file count when the provider knows it.
  */
 export function truncatedFilesMessage(

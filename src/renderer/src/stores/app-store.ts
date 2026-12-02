@@ -187,8 +187,8 @@ function readInitialContextPanelWidth(): number {
 }
 
 /**
- * Foco pendiente al navegar desde un chip `path:line` en ConversationTab hacia
- * el tab Archivos: `FilesTab`/`DiffView` lo consumen para hacer scroll al hilo
+ * Foco pendiente al navegar desde un chip `path:line` de la Conversación hacia
+ * la vista de archivo: `DiffView` lo consume para hacer scroll al hilo
  * una vez que el archivo correspondiente terminó de montarse, y lo limpian
  * (`clearPendingThreadFocus`) para no repetir el scroll en renders futuros.
  */
