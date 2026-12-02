@@ -41,3 +41,31 @@ export function useElementWidth<T extends HTMLElement>(): {
 
   return { ref, width }
 }
+
+/**
+ * Like `useElementWidth`, but the state is only `classify(width)`: a
+ * component that only compares against thresholds re-renders when it crosses
+ * one, not on every pixel of a drag. The diff used to re-render all its rows
+ * per pixel while the side panel was dragged (docs/perf-2026-12.md).
+ * `classify` must be stable (a module-level function). `null` = not measured.
+ */
+export function useElementWidthClass<T extends HTMLElement, K>(
+  classify: (width: number) => K,
+): { ref: (node: T | null) => void; value: K | null } {
+  const [value, setValue] = useState<K | null>(null)
+
+  const ref = useCallback(
+    (node: T | null) => {
+      if (!node) return
+      const observer = new ResizeObserver((entries) => {
+        const next = classify(Math.round(entries[0].contentRect.width))
+        setValue((prev) => (Object.is(prev, next) ? prev : next))
+      })
+      observer.observe(node)
+      return () => observer.disconnect()
+    },
+    [classify],
+  )
+
+  return { ref, value }
+}
