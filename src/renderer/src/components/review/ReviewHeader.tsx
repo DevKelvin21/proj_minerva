@@ -40,8 +40,9 @@ function approvalsOf(pr: PullRequestDetail): { approved: number; blocking: boole
 
 /**
  * The review's one-line PR header (~42px): state, title, a muted
- * "repo #n · N files · Stack: i of n" (the stack chip opens the stack map and
- * the "Change target branch…" form under the header), then the approvals
+ * "N files · Stack: i of n" (repo and number are in the title bar's trail;
+ * the stack chip opens the stack map and the "Change target branch…" form
+ * under the header), then the approvals
  * and ONE action, "Submit review ▾" (review form + merge options). The rest
  * of what the old PR bar and its Details popover showed lives in the
  * Overview (Details and Before merge cards).
@@ -130,18 +131,15 @@ function ReviewHeaderBody({
           <>
             <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
             <p className="flex min-w-0 shrink-[2] items-center gap-1.5 truncate text-xs text-muted">
-              <span className="shrink-0" title={pr.repo.fullName}>
-                {pr.repo.fullName.slice(pr.repo.fullName.lastIndexOf('/') + 1)} #{pr.number}
-              </span>
+              {/* Repo and number live in the title bar's trail, right above. */}
               {fileCount !== null && (
                 <>
-                  <span aria-hidden>·</span>
                   <span className="shrink-0">
                     {t('reviewLayout.header.files', { count: fileCount })}
                   </span>
+                  <span aria-hidden>·</span>
                 </>
               )}
-              <span aria-hidden>·</span>
               <button
                 type="button"
                 onClick={() => setPanelOpen((value) => !value)}

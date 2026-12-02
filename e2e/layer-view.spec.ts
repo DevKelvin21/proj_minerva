@@ -25,7 +25,7 @@ test('verdicts by key and by button, kept across views; the review stays around 
   await openFirstLayer(window)
 
   // The layer is one view of the review: header, navigator and context panel stay.
-  await expect(window.getByTestId('review-header')).toContainText('#482')
+  await expect(window.getByTestId('review-header')).toContainText('Add POST /carts/:id/apply-coupon')
   await expect(window.getByTestId('review-navigator')).toBeVisible()
   await expect(window.getByTestId('context-panel')).toBeVisible()
   await expect(layers(window).nth(0)).toHaveAttribute('aria-current', 'step')

@@ -122,8 +122,8 @@ test('con la ventana angosta queda el rail y la lista de PRs se abre como drawer
   await window.getByText(prTitle).first().click()
   await expect(list).toHaveCount(0)
   await expect(rail).toBeVisible()
-  // The title bar now names the PR under review.
-  await expect(window.getByTestId('review-breadcrumb')).toContainText(prTitle)
+  // The review header now names the PR under review.
+  await expect(window.getByTestId('review-header')).toContainText(prTitle)
 })
 
 test('Settings: todo el contenido es alcanzable con la ventana tileada', async ({

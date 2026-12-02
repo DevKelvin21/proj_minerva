@@ -32,7 +32,8 @@ const results = (page: Page) => page.getByTestId('home-filter-results')
 const rows = (page: Page) => page.getByTestId('home-filter-row')
 const chips = (page: Page) => bar(page).getByTestId('home-filter-chip')
 const featuresSection = (page: Page) => overview(page).getByRole('region', { name: 'Features' })
-const prHeader = (page: Page) => page.locator('header:has(h1)')
+/** The title bar's "repo › #n" trail: which PR is under review. */
+const reviewTrail = (page: Page) => page.getByTestId('review-breadcrumb')
 
 async function withApp(testInfo: TestInfo, run: (page: Page) => Promise<void>): Promise<void> {
   const app = await launchMinerva(testInfo.outputPath('user-data'), {
@@ -115,7 +116,7 @@ test('author then tag: results, rows grouped by repo and the header sentence; a 
 
     // A row opens the review; the filter is still there back Home.
     await rows(page).filter({ hasText: 'submit button' }).click()
-    await expect(prHeader(page)).toContainText('#104', { timeout: 20_000 })
+    await expect(reviewTrail(page)).toContainText('#104', { timeout: 20_000 })
     await page.getByTestId('home-button').click()
     await expect(page.getByTestId('home-filter-count')).toHaveText('3 pull requests')
 
@@ -247,7 +248,7 @@ test('filter from a card: the author on a PR card, the tag on a feature card; th
     await page.getByTestId('home-filter-clear').click()
     await page.getByTestId('repo-card').filter({ hasText: 'storefront-web' }).click()
     await card.getByRole('button', { name: /#113/ }).click()
-    await expect(prHeader(page)).toContainText('#113', { timeout: 20_000 })
+    await expect(reviewTrail(page)).toContainText('#113', { timeout: 20_000 })
   })
 })
 

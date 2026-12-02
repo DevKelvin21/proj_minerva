@@ -2,7 +2,8 @@ import { test, expect, attachScreenshot, setViewport, openAnalysisTab } from './
 import type { Page } from './fixtures'
 
 /**
- * The app's own title bar (frameless window): the "repo › #n Title" trail,
+ * The app's own title bar (frameless window): the "repo › #n" trail (the
+ * review header under it carries the title and the state),
  * the Cmd/Ctrl+K command palette, the AI status chip and the drag region
  * that keeps the OS window controls clear.
  */
@@ -10,7 +11,8 @@ import type { Page } from './fixtures'
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'
 const titleBar = (page: Page) => page.locator('header.app-drag')
 const palette = (page: Page) => page.getByTestId('command-palette')
-const prHeader = (page: Page) => page.locator('header:has(h1)')
+const prHeader = (page: Page) => page.getByTestId('review-header')
+const PR_TITLE = 'Add POST /carts/:id/apply-coupon'
 
 test('Cmd/Ctrl+K jumps to a PR by number, to a command, and Esc only closes it', async ({
   window,
@@ -35,12 +37,18 @@ test('Cmd/Ctrl+K jumps to a PR by number, to a command, and Esc only closes it',
   await attachScreenshot(window, testInfo, 'palette-pr-search')
   await window.keyboard.press('Enter')
   await expect(palette(window)).toHaveCount(0)
-  await expect(prHeader(window)).toContainText('#482', { timeout: 20_000 })
+  await expect(prHeader(window)).toContainText(PR_TITLE, { timeout: 20_000 })
 
-  // The trail names where the PR is; the title reopens the palette to switch.
+  // The trail names where the PR is, repo and number only: the header right
+  // under it carries the title and the state, once. "#n" reopens the palette.
   const trail = window.getByTestId('review-breadcrumb')
+  await expect(trail).toContainText('api')
   await expect(trail).toContainText('#482')
-  await expect(trail).toContainText('Add POST /carts/:id/apply-coupon')
+  await expect(trail).not.toContainText(PR_TITLE)
+  await expect(trail).not.toContainText('Open')
+  await expect(prHeader(window).getByTestId('review-state')).toHaveText('Open')
+  await expect(prHeader(window).getByRole('heading', { level: 1 })).toContainText(PR_TITLE)
+  await attachScreenshot(window, testInfo, 'title-bar-in-review')
   const switcher = trail.getByRole('button', { name: /#482/ })
   await expect(switcher).toHaveAttribute('title', /^Switch pull request/)
   await switcher.click()
@@ -49,7 +57,7 @@ test('Cmd/Ctrl+K jumps to a PR by number, to a command, and Esc only closes it',
   // Esc closes the palette and nothing else: the review stays on screen.
   await window.keyboard.press('Escape')
   await expect(palette(window)).toHaveCount(0)
-  await expect(prHeader(window)).toContainText('#482')
+  await expect(prHeader(window)).toContainText(PR_TITLE)
   // Focus goes back to what opened it.
   await expect(switcher).toBeFocused()
 

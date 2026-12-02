@@ -93,7 +93,7 @@ test('repo page: Open (default), Closed with state badges, All; another repo sta
 
   // (6) A closed PR opens into the review like any card.
   await card(window, MERGED_PR).click()
-  await expect(window.locator('header:has(h1)')).toContainText('#185')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#185')
 })
 
 test('repo page Closed: refresh, unseen dot, opening it marks it seen', async ({
@@ -135,7 +135,7 @@ test('repo page Closed: refresh, unseen dot, opening it marks it seen', async ({
 
   // Opening the PR seals it seen: back on the page, the dot is gone.
   await card(window, CLOSED_PR).click()
-  await expect(window.locator('header:has(h1)')).toContainText('#455')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#455')
   await window.getByTestId('review-breadcrumb').getByText('api', { exact: true }).click()
   await expect(repoPage(window)).toBeVisible()
   await expect(stateButton(window, 'closed')).toHaveAttribute('aria-pressed', 'true')

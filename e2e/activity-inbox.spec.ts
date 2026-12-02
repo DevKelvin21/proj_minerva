@@ -72,7 +72,7 @@ test('a new line comment lands in the Inbox and opens the review at its line', a
   await attachScreenshot(window, testInfo, 'inbox-unread')
 
   await incoming(window).click()
-  await expect(window.locator('header:has(h1)')).toContainText('#482')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#482')
   await expect(window.getByTestId('review-center')).toHaveAttribute('data-view', 'file')
   const thread = window.locator('#thread-thread-482-incoming')
   await expect(thread).toBeInViewport()
@@ -104,7 +104,7 @@ test('with the PR already open, the inbox refetches its threads to land on the n
     .getByRole('button', { name: /apply-coupon/ })
     .first()
     .click()
-  await expect(window.locator('header:has(h1)')).toContainText('#482')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#482')
 
   // The review sits the sidebar on its rail: its Inbox button unfolds it on the Inbox.
   await window.getByTestId('sidebar-rail').getByRole('button', { name: /^Inbox/ }).click()
@@ -274,7 +274,7 @@ base(
       await attachScreenshot(window, testInfo, 'inbox-vote')
 
       await row.click()
-      await expect(window.locator('header:has(h1)')).toContainText('#482')
+      await expect(window.getByTestId('review-breadcrumb')).toContainText('#482')
       await expect(badge(window)).toHaveCount(0)
     } finally {
       await closeMinerva(app)

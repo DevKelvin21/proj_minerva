@@ -83,7 +83,7 @@ test('Unread by default: read rows stay until you leave, All keeps them, Clear r
 
   // Opened while Unread is showing: it stays, dimmed, so the list does not jump.
   await comment(window).click()
-  await expect(window.locator('header:has(h1)')).toContainText('#482')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#482')
   await expect(comment(window)).toHaveAttribute('data-read', 'true')
   await expect(rows(window)).toHaveCount(2)
   await expect(badge(window)).toHaveText('1')

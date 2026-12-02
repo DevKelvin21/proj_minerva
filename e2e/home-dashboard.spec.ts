@@ -40,7 +40,8 @@ const featureCard = (page: Page, key: string) =>
   page.locator(`[data-testid="feature-card"][data-feature-key="${key}"]`)
 const filterChip = (page: Page, id: string) => page.getByTestId('repo-filter-' + id)
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Pull request list' })
-const prHeader = (page: Page) => page.locator('header:has(h1)')
+/** The title bar's "repo › #n" trail: which PR is under review. */
+const reviewTrail = (page: Page) => page.getByTestId('review-breadcrumb')
 
 /**
  * The main window WITHOUT `mainWindow()`'s wait for the PR list: after a
@@ -329,14 +330,14 @@ test('stack navigator: prev/next, next disabled on the last PR, cleared by a PR 
   const position = window.getByTestId('stack-nav-position')
   await expect(position).toHaveText('1 of 3', { timeout: 20_000 })
   await expect(window.getByTestId('stack-nav-prev')).toBeDisabled()
-  await expect(prHeader(window)).toContainText('#101')
+  await expect(reviewTrail(window)).toContainText('#101')
 
   await window.getByTestId('stack-nav-next').click()
   await expect(position).toHaveText('2 of 3', { timeout: 20_000 })
-  await expect(prHeader(window)).toContainText('#102')
+  await expect(reviewTrail(window)).toContainText('#102')
   await window.getByTestId('stack-nav-next').click()
   await expect(position).toHaveText('3 of 3', { timeout: 20_000 })
-  await expect(prHeader(window)).toContainText('#103')
+  await expect(reviewTrail(window)).toContainText('#103')
   await expect(window.getByTestId('stack-nav-next')).toBeDisabled()
   await window.getByTestId('stack-nav-prev').click()
   await expect(position).toHaveText('2 of 3', { timeout: 20_000 })
@@ -350,20 +351,20 @@ test('stack navigator: prev/next, next disabled on the last PR, cleared by a PR 
 
   // "Continue reviewing #102" restores the review with the view that was open.
   await window.getByTestId('continue-review').click()
-  await expect(prHeader(window)).toContainText('#102')
+  await expect(reviewTrail(window)).toContainText('#102')
   await showFiles(window)
   await window.getByTestId('home-button').click()
   await expect(overview(window)).toBeVisible()
   await expect(overview(window).getByTestId('continue-review')).toContainText('#102')
   await attachScreenshot(window, testInfo, 'home-overview-continue')
   await overview(window).getByTestId('continue-review').click()
-  await expect(prHeader(window)).toContainText('#102')
+  await expect(reviewTrail(window)).toContainText('#102')
   await expect(window.getByTestId('review-center')).toHaveAttribute('data-view', 'file')
   await expect(window.getByTestId('stack-nav')).toBeVisible()
 
   // A PR of ANOTHER stack opened from the sidebar: its stack map (the header's stack chip) shows, the navigator is gone.
   await openPrFromList(window, 'Checkout v2: client models')
-  await expect(prHeader(window)).toContainText('#110')
+  await expect(reviewTrail(window)).toContainText('#110')
   await openStackPanel(window)
   await expect(window.getByRole('region', { name: 'Stack' })).toBeVisible()
   await expect(window.getByTestId('stack-nav')).toHaveCount(0)

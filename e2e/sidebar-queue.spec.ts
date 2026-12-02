@@ -56,7 +56,7 @@ test('Queue: sections by what PRs need, a status per row, local filter, folds re
     .getByRole('button', { name: /Fix cart rounding/ })
     .first()
     .click()
-  await expect(window.locator('header:has(h1)')).toContainText('#108')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#108')
 })
 
 test('Rail: Cmd/Ctrl+B folds the sidebar to view buttons and recent PRs', async ({
@@ -68,7 +68,7 @@ test('Rail: Cmd/Ctrl+B folds the sidebar to view buttons and recent PRs', async 
     .getByRole('button', { name: /Fix cart rounding/ })
     .first()
     .click()
-  await expect(window.locator('header:has(h1)')).toContainText('#108')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#108')
 
   // The review sits the sidebar on its rail; the toggle unfolds it and folds it back.
   await expect(aside(window)).toHaveCount(0)
@@ -147,7 +147,7 @@ test('context panel resize: arrows, Home/End and double-click on its left edge',
     .getByRole('button', { name: /Fix cart rounding/ })
     .first()
     .click()
-  await expect(window.locator('header:has(h1)')).toContainText('#108')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#108')
   const handle = window.getByRole('separator', { name: 'Resize the context panel' })
   const panel = handle.locator('xpath=..')
   const widthOf = async (): Promise<number> => Math.round((await panel.boundingBox())?.width ?? 0)
@@ -184,7 +184,7 @@ test('context panel hidden takes no room: no folded strip on the right', async (
     .getByRole('button', { name: /Fix cart rounding/ })
     .first()
     .click()
-  await expect(window.locator('header:has(h1)')).toContainText('#108')
+  await expect(window.getByTestId('review-breadcrumb')).toContainText('#108')
   const toggle = window.locator('header button[aria-label="Context panel"]')
   await expect(window.getByRole('button', { name: 'Hide the context panel' })).toBeVisible()
   await window.getByRole('button', { name: 'Hide the context panel' }).click()
