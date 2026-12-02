@@ -117,6 +117,14 @@ commit** and the model explores it with **read-only tools**. Jails: OpenCode
   fixtures (`main/ai/fixtures-diagrams.ts`). Mermaid stays ONLY for analyses persisted before
   the switch (`main/ai/legacy-diagrams.ts` upgrades them on load; `MermaidDiagram`, lazy,
   `securityLevel: 'strict'`); the prompt never asks for it.
+- **Change states / views / parts**: diagram parts carry `is-new|is-changed|is-same|is-removed`
+  (the kit draws translated tags), `data-when="before|after"` and `data-part` / `data-layer`.
+  `HtmlDiagram`'s `view` flips `data-view` on the frame root and `onSelectNode` listens on the
+  same-origin `contentDocument` (validated in `lib/diagram-interaction.ts`): both without
+  `allow-scripts`. `DiagramChangeViews` is today's minimal switch + selection line.
+- **Review points**: `@@@POINT kind=check|note layer=<n> at="path:line"` + one sentence →
+  `summary.points` (validated in `shared/review-points.ts`); read them with `reviewPointsOf`,
+  which falls back to an older summary's "What to review" bullets.
 - **Guided walkthrough** (CodeRabbit "Change Stack" style): the mandatory `walkthrough`
   section (2nd, after `summary`) groups the PR into cohorts of ordered layers via
   `@@@LAYER cohort="…" title="…" files="path:12-40,55;other.ts"` markers; the markdown and an
