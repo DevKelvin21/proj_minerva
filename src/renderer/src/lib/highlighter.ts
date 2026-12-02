@@ -5,13 +5,12 @@
  * - Singleton lazy: `createHighlighterCore` carga gramáticas/tema una sola
  *   vez, la primera vez que se pide highlighting; llamadas siguientes reusan
  *   la misma promesa.
- * - Se usa `shiki/core` + `createHighlighterCore` con imports estáticos por
- *   lenguaje (`@shikijs/langs/<lang>`) en vez del `createHighlighter` del
+ * - Se usa `shiki/core` + `createHighlighterCore` con un loader por lenguaje
+ *   (`import('@shikijs/langs/<lang>')`) en vez del `createHighlighter` del
  *   paquete `shiki` a secas: ese último bundlea los ~200 lenguajes que trae
- *   Shiki de fábrica como chunks separados (el build de T7 los emitía todos,
- *   varios cientos de KB de más), aunque solo pasáramos 10 nombres — Rollup no
- *   puede tree-shakear el mapa interno de lenguajes soportados. Importando
- *   los módulos de gramática puntuales el bundle solo incluye lo que se usa.
+ *   Shiki de fábrica, aunque solo pasáramos 10 nombres. Core, motor, temas y
+ *   gramáticas son `import()` dinámicos: nada de Shiki va en el chunk de
+ *   arranque, y cada gramática se carga recién cuando un archivo la necesita.
  * - Motor de regex en JavaScript puro (`createJavaScriptRegexEngine`), no el
  *   de Oniguruma/WASM: evita tener que servir un asset `.wasm` extra desde el
  *   proceso renderer empaquetado y su instanciación async, a costa de un
@@ -32,27 +31,8 @@
  *   tokenizan con precisión: cada línea se colorea como si fuera un
  *   fragmento aislado de código.
  */
-import { createHighlighterCore, type HighlighterCore, type LanguageRegistration } from 'shiki/core'
-import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
-import githubDarkDefault from '@shikijs/themes/github-dark-default'
-import githubLightDefault from '@shikijs/themes/github-light-default'
+import type { HighlighterCore, LanguageRegistration } from 'shiki/core'
 import type { CSSProperties } from 'react'
-import typescript from '@shikijs/langs/typescript'
-import tsx from '@shikijs/langs/tsx'
-import javascript from '@shikijs/langs/javascript'
-import json from '@shikijs/langs/json'
-import sql from '@shikijs/langs/sql'
-import css from '@shikijs/langs/css'
-import html from '@shikijs/langs/html'
-import markdown from '@shikijs/langs/markdown'
-import yaml from '@shikijs/langs/yaml'
-import bash from '@shikijs/langs/bash'
-import dotenv from '@shikijs/langs/dotenv'
-import http from '@shikijs/langs/http'
-import docker from '@shikijs/langs/docker'
-import diff from '@shikijs/langs/diff'
-import python from '@shikijs/langs/python'
-import toml from '@shikijs/langs/toml'
 
 /**
  * Every token is colored for both appearances at once (Shiki's multi-theme
@@ -61,7 +41,7 @@ import toml from '@shikijs/langs/toml'
  */
 export const SHIKI_THEMES = { light: 'github-light-default', dark: 'github-dark-default' } as const
 
-const SUPPORTED_LANGS = [
+export const SUPPORTED_LANGS = [
   'typescript',
   'tsx',
   'javascript',
@@ -82,23 +62,28 @@ const SUPPORTED_LANGS = [
 
 export type SupportedLang = (typeof SUPPORTED_LANGS)[number]
 
-const LANG_MODULES: Record<SupportedLang, LanguageRegistration[]> = {
-  typescript,
-  tsx,
-  javascript,
-  json,
-  sql,
-  css,
-  html,
-  markdown,
-  yaml,
-  bash,
-  dotenv,
-  http,
-  docker,
-  diff,
-  python,
-  toml,
+/**
+ * Grammars load on demand, one chunk per language: a diff of TypeScript never
+ * downloads or compiles the SQL grammar, and none of Shiki sits in the startup
+ * bundle (the 16 grammars were ~1 MB of the entry chunk, docs/perf-2026-12.md).
+ */
+const LANG_LOADERS: Record<SupportedLang, () => Promise<{ default: LanguageRegistration[] }>> = {
+  typescript: () => import('@shikijs/langs/typescript'),
+  tsx: () => import('@shikijs/langs/tsx'),
+  javascript: () => import('@shikijs/langs/javascript'),
+  json: () => import('@shikijs/langs/json'),
+  sql: () => import('@shikijs/langs/sql'),
+  css: () => import('@shikijs/langs/css'),
+  html: () => import('@shikijs/langs/html'),
+  markdown: () => import('@shikijs/langs/markdown'),
+  yaml: () => import('@shikijs/langs/yaml'),
+  bash: () => import('@shikijs/langs/bash'),
+  dotenv: () => import('@shikijs/langs/dotenv'),
+  http: () => import('@shikijs/langs/http'),
+  docker: () => import('@shikijs/langs/docker'),
+  diff: () => import('@shikijs/langs/diff'),
+  python: () => import('@shikijs/langs/python'),
+  toml: () => import('@shikijs/langs/toml'),
 }
 
 const EXTENSION_TO_LANG: Record<string, SupportedLang> = {
@@ -151,17 +136,47 @@ export function inferLanguage(path: string): SupportedLang | null {
 }
 
 let highlighterPromise: Promise<HighlighterCore> | null = null
+const languagePromises = new Map<SupportedLang, Promise<void>>()
 
-/** Singleton lazy del highlighter de shiki, con el tema y set de lenguajes acotados. */
+/**
+ * Lazy singleton: Shiki's core, the regex engine and both themes are loaded
+ * (dynamic `import()`) the first time anything is highlighted. Languages are
+ * added one by one by `ensureLanguage`.
+ */
 export function getHighlighter(): Promise<HighlighterCore> {
   if (!highlighterPromise) {
-    highlighterPromise = createHighlighterCore({
-      themes: [githubDarkDefault, githubLightDefault],
-      langs: SUPPORTED_LANGS.map((lang) => LANG_MODULES[lang]),
-      engine: createJavaScriptRegexEngine(),
+    highlighterPromise = (async () => {
+      const [core, engine, dark, light] = await Promise.all([
+        import('shiki/core'),
+        import('shiki/engine/javascript'),
+        import('@shikijs/themes/github-dark-default'),
+        import('@shikijs/themes/github-light-default'),
+      ])
+      return core.createHighlighterCore({
+        themes: [dark.default, light.default],
+        langs: [],
+        engine: engine.createJavaScriptRegexEngine(),
+      })
+    })()
+    // A failed chunk load must not poison every later call: the next one retries.
+    highlighterPromise.catch(() => {
+      highlighterPromise = null
     })
   }
   return highlighterPromise
+}
+
+/** The highlighter with `lang`'s grammar loaded (each grammar is fetched and registered once). */
+async function highlighterFor(lang: SupportedLang): Promise<HighlighterCore> {
+  const highlighter = await getHighlighter()
+  let loading = languagePromises.get(lang)
+  if (!loading) {
+    loading = LANG_LOADERS[lang]().then((mod) => highlighter.loadLanguage(...mod.default))
+    loading.catch(() => languagePromises.delete(lang))
+    languagePromises.set(lang, loading)
+  }
+  await loading
+  return highlighter
 }
 
 export interface HighlightToken {
@@ -202,7 +217,15 @@ export async function highlightLine(
 ): Promise<HighlightToken[]> {
   if (!lang) return [{ content }]
 
-  const highlighter = await getHighlighter()
+  const highlighter = await highlighterFor(lang)
+  return tokenizeLine(highlighter, content, lang)
+}
+
+function tokenizeLine(
+  highlighter: HighlighterCore,
+  content: string,
+  lang: SupportedLang,
+): HighlightToken[] {
   try {
     const tokenLines = highlighter.codeToTokensWithThemes(content, { lang, themes: SHIKI_THEMES })
     const tokens = tokenLines[0] ?? []
@@ -213,6 +236,40 @@ export async function highlightLine(
     // aislado) — se degrada a texto plano en vez de romper la vista de diff.
     return [{ content }]
   }
+}
+
+/** Longest stretch of tokenizing before yielding to the event loop (keeps input and paint responsive). */
+const SLICE_BUDGET_MS = 8
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+/**
+ * Highlights many independent lines (a diff's unique lines) in time slices:
+ * at most `SLICE_BUDGET_MS` of tokenizing per task, so a 4,000-line file no
+ * longer freezes the window for the ~650 ms it takes to tokenize. Same output
+ * as calling `highlightLine` per line. `isCancelled` is checked between
+ * slices so a file the reviewer already left stops tokenizing.
+ */
+export async function highlightLines(
+  lines: Iterable<string>,
+  lang: SupportedLang,
+  isCancelled: () => boolean = () => false,
+): Promise<Map<string, HighlightToken[]> | null> {
+  const highlighter = await highlighterFor(lang)
+  const result = new Map<string, HighlightToken[]>()
+  let sliceStart = performance.now()
+  for (const content of lines) {
+    if (result.has(content)) continue
+    result.set(content, tokenizeLine(highlighter, content, lang))
+    if (performance.now() - sliceStart > SLICE_BUDGET_MS) {
+      await yieldToEventLoop()
+      if (isCancelled()) return null
+      sliceStart = performance.now()
+    }
+  }
+  return isCancelled() ? null : result
 }
 
 /**
@@ -231,7 +288,7 @@ export async function highlightCode(
 ): Promise<HighlightToken[][]> {
   if (!lang) return toPlainLines(code)
 
-  const highlighter = await getHighlighter()
+  const highlighter = await highlighterFor(lang)
   try {
     const tokenLines = highlighter.codeToTokensWithThemes(code, { lang, themes: SHIKI_THEMES })
     if (tokenLines.length === 0) return toPlainLines(code)

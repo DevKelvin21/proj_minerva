@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { HighlightedCode } from './HighlightedCode'
@@ -84,7 +85,12 @@ const components: Components = {
   img: ({ src, alt }) => (
     // Imágenes embebidas en comentarios de GitHub (capturas, etc.). La CSP
     // (`img-src 'self' data: https:`, ver `index.html`) limita el origen.
-    <img src={src} alt={alt ?? ''} loading="lazy" className="max-w-full rounded-md border border-border" />
+    <img
+      src={src}
+      alt={alt ?? ''}
+      loading="lazy"
+      className="max-w-full rounded-md border border-border"
+    />
   ),
 }
 
@@ -99,6 +105,9 @@ const componentsWithoutImages: Components = {
   img: ({ alt }) => (alt ? <span className="text-muted">[{alt}]</span> : null),
 }
 
+/** Hoisted: a new plugin array per render would make react-markdown rebuild its processor. */
+const REMARK_PLUGINS = [remarkGfm]
+
 interface MarkdownProps {
   content: string
   /** `false` for AI-written content: images show as their alt text, never load. Default `true`. */
@@ -110,16 +119,22 @@ interface MarkdownProps {
  * panel didáctico y los comentarios de GitHub. react-markdown NO interpreta
  * HTML crudo por defecto — importante porque los cuerpos de comentarios de
  * PRs son entrada no confiable (ver frontera de seguridad en `CLAUDE.md`).
+ *
+ * Memoized on its two primitive props: a streaming analysis pushes every
+ * section on each chunk, and only the section that grew needs re-parsing.
  */
-export function Markdown({ content, images = true }: MarkdownProps): React.JSX.Element {
+export const Markdown = memo(function Markdown({
+  content,
+  images = true,
+}: MarkdownProps): React.JSX.Element {
   return (
     <div className="flex flex-col gap-2">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={REMARK_PLUGINS}
         components={images ? components : componentsWithoutImages}
       >
         {content}
       </ReactMarkdown>
     </div>
   )
-}
+})

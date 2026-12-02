@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../ui/Icon'
 import { icons } from '../ui/icons'
@@ -25,13 +25,14 @@ import {
   unplacedThreads,
   type DiffThreadsModel,
 } from '../../lib/diff-threads'
-import { useElementWidth } from '../../hooks/use-element-width'
+import { useElementWidthClass } from '../../hooks/use-element-width'
 import { useFileLines } from '../../hooks/use-file-content'
 import { useThreadActions } from '../../hooks/thread-actions'
 import { SPLIT_DIFF_MIN_WIDTH } from '../../lib/layout'
 import { noPatchMessage } from '../../lib/scm-labels'
 import { useLineHighlights } from '../../hooks/use-line-highlights'
 import type { LayerFocus } from '../../lib/walkthrough'
+import { sameDiffViewProps } from './diff-view-memo'
 import { DiffToolbar } from './DiffToolbar'
 import { SplitDiff } from './SplitDiff'
 import { InlineDiff } from './InlineDiff'
@@ -39,6 +40,21 @@ import { InlineThreadCard } from './InlineThreadCard'
 import type { ChatLineBinding, LineComposerBinding, LinePosition } from './diff-body'
 
 const EMPTY_KEYS: ReadonlySet<string> = new Set()
+
+/** Toolbar compaction threshold (px of the diff panel). */
+const COMPACT_TOOLBAR_WIDTH = 520
+
+/** The only widths the diff cares about: under the toolbar's and split's thresholds. */
+function diffWidthClass(width: number): { compact: boolean; tooNarrowForSplit: boolean } {
+  return width < COMPACT_TOOLBAR_WIDTH
+    ? COMPACT_NARROW
+    : width < SPLIT_DIFF_MIN_WIDTH
+      ? NARROW
+      : WIDE
+}
+const COMPACT_NARROW = { compact: true, tooNarrowForSplit: true }
+const NARROW = { compact: false, tooNarrowForSplit: true }
+const WIDE = { compact: false, tooNarrowForSplit: false }
 const NO_HEAD_LINES: readonly string[] = []
 const NO_ITEMS: ChatContextItem[] = []
 
@@ -53,7 +69,12 @@ interface DiffViewProps {
   /** Every thread of the PR; filtered here to this file's. */
   threads: CommentThread[]
   reloadThreads: () => Promise<CommentThread[]>
-  /** Only when the file tree is a drawer (F16/T85): "N files" button in the toolbar. */
+  /**
+   * Only when the file tree is a drawer (F16/T85): "N files" button in the
+   * toolbar. `onToggle` must always do the same thing (toggle the drawer):
+   * the memo compares only `open` and `count`, so a fresh closure per render
+   * does not re-render the diff.
+   */
   fileTreeToggle?: { open: boolean; count: number; onToggle: () => void }
   /**
    * Active walkthrough layer in THIS file (Files tab in layers mode): its
@@ -82,8 +103,13 @@ interface DiffViewProps {
  * preference. The preference is not overwritten in the store.
  *
  * Mounted with `key={file.path}`: expanded ranges and hidden threads reset per file.
+ *
+ * Memoized (`sameDiffViewProps`): the Files tab re-renders on every analysis
+ * progress push (its walkthrough hook) and on every pixel of a panel drag,
+ * and re-rendering a 4,000-line diff each time froze the window
+ * (docs/perf-2026-12.md).
  */
-export function DiffView({
+export const DiffView = memo(function DiffView({
   file,
   mode,
   onModeChange,
@@ -99,9 +125,12 @@ export function DiffView({
 }: DiffViewProps): React.JSX.Element {
   const { t } = useTranslation()
   const actions = useThreadActions()
-  const { ref, width } = useElementWidth<HTMLElement>()
+  const { ref, value: widthClass } = useElementWidthClass<
+    HTMLElement,
+    ReturnType<typeof diffWidthClass>
+  >(diffWidthClass)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const splitTooNarrow = width !== null && width < SPLIT_DIFF_MIN_WIDTH
+  const splitTooNarrow = widthClass?.tooNarrowForSplit ?? false
   const effectiveMode: DiffViewMode = mode === 'split' && splitTooNarrow ? 'inline' : mode
   const hunks = useMemo(() => parsePatch(file.patch ?? ''), [file.patch])
   const { getTokens } = useLineHighlights(file.path, file.patch)
@@ -385,7 +414,7 @@ export function DiffView({
         onToggleWordWrap={onToggleWordWrap}
         splitTooNarrow={splitTooNarrow}
         fileTreeToggle={fileTreeToggle}
-        compact={width !== null && width < 520}
+        compact={widthClass?.compact ?? false}
       />
       {banner}
 
@@ -410,4 +439,4 @@ export function DiffView({
       </div>
     </section>
   )
-}
+}, sameDiffViewProps)
