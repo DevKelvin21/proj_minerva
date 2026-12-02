@@ -23,6 +23,47 @@ function pollKey(statuses: Record<ScmProviderId, ScmAuthStatus> | null): string 
     .join(',')
 }
 
+/**
+ * One `scm:getAuthStatus` in flight at a time, shared by every mounted hook:
+ * the title bar alone mounts two (`ScmAttentionChips`, `AccountsMenu`) and
+ * Settings two more, and each used to ask on mount and run its own 3 s poll.
+ */
+let inFlight: Promise<Record<ScmProviderId, ScmAuthStatus>> | null = null
+
+function fetchAuthStatus(): Promise<Record<ScmProviderId, ScmAuthStatus>> {
+  if (!inFlight) {
+    inFlight = window.minerva.scm.getAuthStatus().finally(() => {
+      inFlight = null
+    })
+  }
+  return inFlight
+}
+
+/** The single poll timer and the mounted hooks that want it (each gets the poll's errors). */
+let pollTimer: ReturnType<typeof setInterval> | null = null
+const pollErrorListeners = new Set<(message: string) => void>()
+
+function pollTick(): void {
+  void fetchAuthStatus()
+    .then((next) => useAppStore.getState().setScmAuth(next))
+    .catch((err: unknown) => {
+      const message = toErrorMessage(err)
+      for (const listener of pollErrorListeners) listener(message)
+    })
+}
+
+function startSharedPoll(onError: (message: string) => void): () => void {
+  pollErrorListeners.add(onError)
+  if (pollTimer === null) pollTimer = setInterval(pollTick, POLL_INTERVAL_MS)
+  return () => {
+    pollErrorListeners.delete(onError)
+    if (pollErrorListeners.size === 0 && pollTimer !== null) {
+      clearInterval(pollTimer)
+      pollTimer = null
+    }
+  }
+}
+
 interface UseScmAuthResult {
   /** `null` until the first `scm:getAuthStatus` answers. */
   statuses: Record<ScmProviderId, ScmAuthStatus> | null
@@ -36,7 +77,7 @@ interface UseScmAuthResult {
  * changes.
  *
  * Polling is declarative: while any configured provider is not signed in
- * (`gh` missing or without a session), an interval re-asks every
+ * (`gh` missing or without a session), ONE shared interval re-asks every
  * `POLL_INTERVAL_MS`, so running `gh auth login` in a terminal shows up on
  * its own (plus the 5s probe TTL in main). Account switches don't depend on
  * this: `useSettings().setGithubAccount` pushes a fresh status right away.
@@ -48,8 +89,7 @@ export function useScmAuth(): UseScmAuthResult {
 
   useEffect(() => {
     let cancelled = false
-    void window.minerva.scm
-      .getAuthStatus()
+    void fetchAuthStatus()
       .then((result) => {
         if (!cancelled) setStatuses(result)
       })
@@ -64,14 +104,11 @@ export function useScmAuth(): UseScmAuthResult {
   const key = pollKey(statuses)
   useEffect(() => {
     if (key === '') return undefined
-    const timer = setInterval(() => {
-      void window.minerva.scm
-        .getAuthStatus()
-        .then((next) => setStatuses(next))
-        .catch((err: unknown) => setError(toErrorMessage(err)))
-    }, POLL_INTERVAL_MS)
-    return () => clearInterval(timer)
-  }, [key, setStatuses])
+    // Every instance reads the same store, so one timer serves them all; the
+    // store write is shared too, and a tick that changes nothing is dropped
+    // there (`setScmAuth`), so subscribers do not re-render every 3 s.
+    return startSharedPoll(setError)
+  }, [key])
 
   return { statuses, error }
 }

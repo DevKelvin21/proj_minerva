@@ -13,10 +13,46 @@ const UNITS: Array<{ unit: Intl.RelativeTimeFormatUnit; seconds: number }> = [
   { unit: 'minute', seconds: 60 },
 ]
 
-export function formatRelativeTime(iso: string, locale: AppLocale, now: number = Date.now()): string {
+/**
+ * One formatter per locale: building an `Intl` formatter costs far more than
+ * using one, and lists (Inbox, threads, filter results) format a time per row.
+ */
+const relativeFormats = new Map<AppLocale, Intl.RelativeTimeFormat>()
+const absoluteFormats = new Map<AppLocale, Intl.DateTimeFormat>()
+
+function relativeFormatFor(locale: AppLocale): Intl.RelativeTimeFormat {
+  let format = relativeFormats.get(locale)
+  if (!format) {
+    format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+    relativeFormats.set(locale, format)
+  }
+  return format
+}
+
+function absoluteFormatFor(locale: AppLocale): Intl.DateTimeFormat {
+  let format = absoluteFormats.get(locale)
+  if (!format) {
+    // Same options `toLocaleString` was called with.
+    format = new Intl.DateTimeFormat(locale, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    absoluteFormats.set(locale, format)
+  }
+  return format
+}
+
+export function formatRelativeTime(
+  iso: string,
+  locale: AppLocale,
+  now: number = Date.now(),
+): string {
   const then = Date.parse(iso)
   if (Number.isNaN(then)) return ''
-  const relativeFormat = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  const relativeFormat = relativeFormatFor(locale)
   const diffSeconds = Math.round((then - now) / 1000)
   const abs = Math.abs(diffSeconds)
   // Under 45 s reads as "now" / "ahora" (`numeric: 'auto'` for 0 seconds).
@@ -30,11 +66,5 @@ export function formatRelativeTime(iso: string, locale: AppLocale, now: number =
 export function formatAbsoluteTime(iso: string, locale: AppLocale): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return date.toLocaleString(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return absoluteFormatFor(locale).format(date)
 }

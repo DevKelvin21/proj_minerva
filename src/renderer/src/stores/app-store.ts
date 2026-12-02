@@ -30,11 +30,7 @@ import type {
 } from '../../../shared/types'
 import { prKey, type ScmAuthStatus, type ScmProviderId } from '../../../shared/scm'
 import type { LayerRef } from '../lib/walkthrough'
-import {
-  DEFAULT_SETTINGS_PAGE,
-  isSettingsPageId,
-  type SettingsPageId,
-} from '../lib/settings-pages'
+import { DEFAULT_SETTINGS_PAGE, isSettingsPageId, type SettingsPageId } from '../lib/settings-pages'
 import type { LineSide } from '../lib/line-threads'
 import type { ViewerFilter } from '../lib/dashboard'
 
@@ -737,12 +733,24 @@ export const useAppStore = create<AppState>((set, get) => ({
       get().openConversationThread(target.threadId)
     }
   },
-  setScmAuth: (statuses) => set({ scmAuth: statuses }),
+  // The auth poll answers every 3 s while a provider waits for a session; an
+  // unchanged answer must not hand subscribers (Home, Sidebar) a new object.
+  setScmAuth: (statuses) =>
+    set((state) =>
+      state.scmAuth !== null && JSON.stringify(state.scmAuth) === JSON.stringify(statuses)
+        ? state
+        : { scmAuth: statuses },
+    ),
   setScmSettings: (info) => set({ scmSettings: info }),
   openSettings: (page) =>
     set(
       isSettingsPageId(page)
-        ? { settingsOpen: true, commandPaletteOpen: false, settingsPage: page, settingsEntry: 'page' }
+        ? {
+            settingsOpen: true,
+            commandPaletteOpen: false,
+            settingsPage: page,
+            settingsEntry: 'page',
+          }
         : { settingsOpen: true, commandPaletteOpen: false, settingsEntry: 'list' },
     ),
   setSettingsPage: (page) => set({ settingsPage: page }),
