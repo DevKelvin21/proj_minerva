@@ -1232,6 +1232,27 @@ export const en = {
       zoomIn: 'Zoom in',
       fit: 'Fit to container',
       reset: 'Reset zoom',
+      states: {
+        new: 'NEW',
+        changed: 'CHANGED',
+        same: 'UNCHANGED',
+        removed: 'REMOVED',
+      },
+      views: {
+        ariaLabel: 'Diagram view',
+        changes: 'Changes',
+        before: 'Before',
+        after: 'After',
+      },
+      selectHint: 'Click a part of the diagram to see which layer changes it.',
+      selected: 'Selected: {{label}}',
+      selectedWithLayer: 'Selected: {{label}} · layer {{layer}}',
+    },
+    reviewPoints: {
+      title: 'What to review',
+      check: 'Check',
+      note: 'Note',
+      layer: 'Layer {{layer}}',
     },
     noCli: {
       title: 'You need at least one AI CLI',

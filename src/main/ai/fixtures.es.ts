@@ -121,12 +121,41 @@ const pr482Sections: DidacticSection[] = [
       'y, si es válido, recalcula el total del carrito activo.\n\n' +
       '**Por qué importa:** es el primer punto donde un cliente puede modificar el total del carrito ' +
       'con un código externo. Un bug aquí puede traducirse en descuentos no acotados (pérdida de ' +
-      'ingresos) o en cupones legítimos rechazados (mala experiencia).\n\n' +
-      '**Qué revisar:**\n' +
-      '- El clamp del descuento: en el hilo de comentarios se señala que `coupon.discountRate` sin ' +
-      'tope podía llegar a 100%; confirmar que el fix (clamp a 0.9) está en este diff.\n' +
-      '- El caso "cupón ya aplicado" (409) todavía no tiene test, según el último comentario de revisión.\n' +
-      '- Que toda la validación viva en `CouponService` y no se duplique en el handler de la ruta.',
+      'ingresos) o en cupones legítimos rechazados (mala experiencia).',
+    points: [
+      {
+        kind: 'check',
+        text:
+          'El clamp del descuento: `coupon.discountRate` se aplica sin tope, así que un cupón del 100% ' +
+          'deja el total en 0; confirma que el clamp a 0.9 prometido en el hilo está en este diff.',
+        layer: 1,
+        path: 'src/services/coupon-service.ts',
+        line: 18,
+      },
+      {
+        kind: 'check',
+        text: 'El caso "cupón ya aplicado" (409) y el camino feliz todavía no tienen test.',
+        layer: 3,
+        path: 'src/services/coupon-service.test.ts',
+        line: 5,
+      },
+      {
+        kind: 'check',
+        text: '`req.body.code` llega a `CouponService.apply` sin ninguna validación de entrada.',
+        layer: 2,
+        path: 'src/routes/carts.ts',
+        line: 25,
+      },
+      {
+        kind: 'note',
+        text:
+          'Todo fallo responde 409, también un código vencido: la documentación del endpoint promete ' +
+          'un 200 con `ok: false` para ese caso.',
+        layer: 2,
+        path: 'src/routes/carts.ts',
+        line: 26,
+      },
+    ],
   },
   {
     kind: 'walkthrough',
@@ -173,7 +202,7 @@ const pr482Sections: DidacticSection[] = [
       '**Variables de entorno necesarias para correr la API:** `DATABASE_URL` (conexión a Postgres, ' +
       'usada por `CartService`/`OrderRepository`) y `PORT` (puerto HTTP).\n\n' +
       '**Variables de entorno NUEVAS de este PR:** sí — `CouponService` introduce un tope ' +
-      'configurable para el descuento máximo (ver "Qué revisar" arriba, el clamp a 0.9):\n\n' +
+      'configurable para el descuento máximo (ver los puntos a revisar arriba, el clamp a 0.9):\n\n' +
       '| Variable | Propósito | Valor de ejemplo |\n' +
       '|---|---|---|\n' +
       '| `COUPON_MAX_DISCOUNT_RATE` | Tope superior del `discountRate` que `CouponService.apply` ' +

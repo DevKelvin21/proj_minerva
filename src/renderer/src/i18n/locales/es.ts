@@ -1245,6 +1245,27 @@ export const es: MessageShape<typeof en> = {
       zoomIn: 'Aumentar zoom',
       fit: 'Ajustar al contenedor',
       reset: 'Restablecer zoom',
+      states: {
+        new: 'NUEVO',
+        changed: 'CAMBIA',
+        same: 'SIN CAMBIOS',
+        removed: 'ELIMINADO',
+      },
+      views: {
+        ariaLabel: 'Vista del diagrama',
+        changes: 'Cambios',
+        before: 'Antes',
+        after: 'Después',
+      },
+      selectHint: 'Haz clic en una parte del diagrama para ver qué capa la cambia.',
+      selected: 'Seleccionado: {{label}}',
+      selectedWithLayer: 'Seleccionado: {{label}} · capa {{layer}}',
+    },
+    reviewPoints: {
+      title: 'Qué revisar',
+      check: 'Verificar',
+      note: 'Nota',
+      layer: 'Capa {{layer}}',
     },
     noCli: {
       title: 'Necesitas al menos un CLI de IA',

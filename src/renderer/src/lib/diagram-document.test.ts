@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BLOCKED_ELEMENTS, DIAGRAM_CSP, buildDiagramDocument, isAllowedAttribute } from './diagram-document'
+import { BLOCKED_ELEMENTS, DIAGRAM_CSP, buildDiagramDocument, cssString, isAllowedAttribute } from './diagram-document'
+import { DIAGRAM_KIT_CSS } from '../../../shared/diagram-kit'
 import { themeCssVariables } from '../../../shared/theme/appearance'
 import { getBuiltInThemes, getThemeColorsForMode } from '../../../shared/theme/themes'
 
@@ -25,6 +26,19 @@ describe('isAllowedAttribute', () => {
     expect(isAllowedAttribute('srcset', 'a.png 1x')).toBe(false)
     expect(isAllowedAttribute('action', '/x')).toBe(false)
     expect(isAllowedAttribute('http-equiv', 'refresh')).toBe(false)
+  })
+
+  it('keeps the data attributes of change views and clickable parts, not the parent-only ones', () => {
+    expect(isAllowedAttribute('data-part', 'CouponService')).toBe(true)
+    expect(isAllowedAttribute('data-layer', '1')).toBe(true)
+    expect(isAllowedAttribute('data-when', 'after')).toBe(true)
+    expect(isAllowedAttribute('class', 'node is-new')).toBe(true)
+    // Only the parent marks a part selected.
+    expect(isAllowedAttribute('data-selected', '')).toBe(false)
+    expect(isAllowedAttribute('DATA-SELECTED', '')).toBe(false)
+    // `data` (the <object> URL attribute) stays blocked; handlers too, even beside data-*.
+    expect(isAllowedAttribute('data', 'https://evil.example/')).toBe(false)
+    expect(isAllowedAttribute('onclick', 'x()')).toBe(false)
   })
 
   it('keeps presentation attributes', () => {
@@ -77,8 +91,50 @@ describe('buildDiagramDocument', () => {
     }
   })
 
+  it('sets the initial view, interactivity and translated state labels', () => {
+    const doc = buildDiagramDocument('', {}, 'dark', {
+      view: 'before',
+      interactive: true,
+      stateLabels: { new: 'NUEVO', changed: 'CAMBIA', same: 'SIN CAMBIOS', removed: 'ELIMINADO' },
+    })
+    expect(doc).toContain('<html data-appearance="dark" data-view="before" data-interactive="">')
+    expect(doc).toContain('--state-label-new: "NUEVO";')
+    expect(doc).toContain('--state-label-same: "SIN CAMBIOS";')
+    // The labels come after the kit, so they win over its English defaults.
+    expect(doc.indexOf('--state-label-new: "NUEVO"')).toBeGreaterThan(doc.indexOf('--state-label-new: "NEW"'))
+    const plain = buildDiagramDocument('', {}, 'light', { view: 'changes' })
+    expect(plain).toContain('<html data-appearance="light">')
+  })
+
+  it('escapes state labels so they cannot leave the CSS string or the style element', () => {
+    expect(cssString('NEW')).toBe('"NEW"')
+    const evil = cssString('x";}</style><script>alert(1)</script>\\')
+    expect(evil).not.toMatch(/[<>]/)
+    expect(evil.slice(1, -1)).not.toContain('"')
+    expect(evil).toMatch(/^"[^"]*"$/)
+    expect(cssString('a\nb')).toBe('"a\\a b"')
+    expect(cssString('y'.repeat(100)).length).toBe(42)
+  })
+
   it('has a CSP without any network source', () => {
     expect(DIAGRAM_CSP).toContain("default-src 'none'")
     expect(DIAGRAM_CSP).not.toMatch(/https?:|'self'|\*/)
+  })
+})
+
+describe('diagram kit: change views', () => {
+  it('hides each side in the other view, without scripts (root attribute rules)', () => {
+    expect(DIAGRAM_KIT_CSS).toContain(":root[data-view='before'] :is([data-when='after'], .is-new) { display: none !important; }")
+    expect(DIAGRAM_KIT_CSS).toContain(":root[data-view='after'] :is([data-when='before'], .is-removed) { display: none !important; }")
+    // Before: nothing is removed yet, so removed parts lose their marks.
+    expect(DIAGRAM_KIT_CSS).toContain(":root[data-view='before'] .node.is-removed::before { display: none; }")
+  })
+
+  it('styles parts only from theme variables, and interaction only once the parent enables it', () => {
+    const states = DIAGRAM_KIT_CSS.slice(DIAGRAM_KIT_CSS.indexOf('.is-new {'), DIAGRAM_KIT_CSS.indexOf('.note {'))
+    expect(states).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(|oklch\(/i)
+    expect(DIAGRAM_KIT_CSS).toContain(':root[data-interactive] [data-part] { cursor: pointer; }')
+    expect(DIAGRAM_KIT_CSS).toContain('[data-part][data-selected] { outline: 2px solid var(--accent)')
+    expect(DIAGRAM_KIT_CSS).toContain('[data-part]:focus-visible')
   })
 })

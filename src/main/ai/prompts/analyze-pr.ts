@@ -121,10 +121,24 @@ const ANALYZE_PR_BASE_PROMPT =
   'numbered call sequence, one `<li>` per message: `<span class="actor">Router</span> → ' +
   '<span class="actor">CouponService</span> <span class="msg">apply(cart, code)</span>`), ' +
   '`.note` (a short callout) and `.mono`.\n' +
-  '- Marking the change is the point of every diagram: add `.new`, `.changed` or `.removed` to ' +
-  'the nodes, edges, table rows (`tr`), tables and steps the PR adds, modifies or deletes, ' +
-  '`.focus` to highlight the piece under discussion, `.external` for actors outside the system, ' +
-  'and end with a `.legend` of the tags you used (`<span class="tag new">NEW</span>`).\n' +
+  '- Marking the change is the point of every diagram. Boxes and arrows (`.node`, `.group`, ' +
+  '`.edge`, and the `<g>` around an SVG `.s-node`) carry a STATE class, see the next rule. Table ' +
+  'rows (`tr`), tables and steps the PR adds, modifies or deletes get `.new`, `.changed` or ' +
+  '`.removed` (end those diagrams with a `.legend` such as `<span class="tag new">NEW</span>`). ' +
+  '`.focus` highlights the piece under discussion and `.external` marks actors outside the system.\n' +
+  '- Change states, views and clickable parts (architecture diagrams always; any other diagram ' +
+  'made of boxes and arrows too): give EVERY part exactly one state, `.is-new` (the PR adds it), ' +
+  '`.is-changed` (the PR modifies it), `.is-same` (unchanged, drawn for context) or `.is-removed` ' +
+  '(the PR deletes it). The kit draws the state tag of a box itself: never write NEW/CHANGED in ' +
+  'the name. A part or link that only exists BEFORE the PR (removed or replaced) also gets ' +
+  '`data-when="before"`; one that only exists AFTER it (added) gets `data-when="after"`; untagged ' +
+  'parts exist on both sides. The reader switches the diagram between Changes, Before and After, ' +
+  'which hides the parts of the other side, so tag the edges of those parts too or arrows will ' +
+  'point at nothing. Make every component a clickable part: `data-part="<short label>"` (its ' +
+  'name, at most 40 characters) and, when a walkthrough layer changes it, `data-layer="<n>"` (the ' +
+  'layer number, as in `@@@POINT`). End with a state legend of EMPTY tags, the kit writes the ' +
+  'labels: `<div class="legend"><span class="tag is-new"></span><span class="tag is-changed">' +
+  '</span><span class="tag is-same"></span></div>` (only the states you used).\n' +
   '- When the structure is a real graph (fan-out, cycles, more than two chains) draw it in inline ' +
   'SVG instead: `<svg viewBox="0 0 W H" width="100%">`, coordinates inside the viewBox, kit ' +
   'classes for color (`.s-node` boxes plus `.s-new`/`.s-changed`/`.s-removed`/`.s-focus`, ' +
@@ -163,13 +177,25 @@ const ANALYZE_PR_BASE_PROMPT =
   'the `walkthrough`). In `architecture`/`schema` there is ONE single block; in `cloud` you can ' +
   'repeat the pair up to TWO times (big picture and zoom, in that order); in a layer, at most ' +
   'ONE. After `@@@END_HTML` you can continue with more Markdown of the same section if needed.\n' +
+  '- `@@@POINT kind=<check|note> layer=<n> at="<path>:<line>"` opens a review point of the ' +
+  '`summary` section; the NEXT line is its text: ONE short sentence (at most 200 characters, ' +
+  'inline Markdown allowed, never a line break), then a blank line or the next marker. ' +
+  '`kind=check` is something the reviewer must verify or that may be a bug; `kind=note` is a ' +
+  'suggestion or useful context. `layer` (optional) is the number of the walkthrough layer the ' +
+  'point is about: layers are numbered from 1 in the order you write their `@@@LAYER` markers, ' +
+  'counting across cohorts. `at` (optional) is the exact path of the diff, optionally followed ' +
+  'by `:` and one NEW-file line number (OLD-file for a deleted file). Leave out what you are not ' +
+  'sure of rather than guessing.\n' +
   '- `@@@SNIPPET label=<text without spaces> language=<curl|http|bash|env>` ... `@@@END_SNIPPET` ' +
   'delimit a copyable snippet of the currently open `endpoint` or `setup` section; you can repeat ' +
   'the pair for several examples. `curl`/`http` are for `endpoint` (trying the endpoint); ' +
   '`bash`/`env` are for `setup` (startup commands / block of environment variables).\n\n' +
   'Content of each section:\n' +
-  '- `summary`: ALWAYS present, exactly once, first section of the answer. 3 to 6 bullets: what ' +
-  'changed, why it matters, risks and what to review closely.\n' +
+  '- `summary`: ALWAYS present, exactly once, first section of the answer. 2 to 5 bullets: what ' +
+  'changed, why it matters and the main risks. Then, at the END of the section, 2 to 6 ' +
+  '`@@@POINT` markers with what the reviewer should verify, most important first (plan the ' +
+  'walkthrough layers before writing them, the points refer to their numbers). Do NOT also write ' +
+  'a "What to review" list in the Markdown: the points are that list.\n' +
   '- `walkthrough`: ALWAYS present, exactly once, second section of the answer (right after ' +
   '`summary`). It is the GUIDED WALKTHROUGH of the change, the way a senior engineer would walk ' +
   'a colleague through it: instead of the alphabetical file list, group the related work into a ' +
@@ -206,8 +232,9 @@ const ANALYZE_PR_BASE_PROMPT =
   '- `architecture`: only if you detected that category. Markdown explaining the diagram in brief ' +
   'prose, plus ONE `@@@HTML` block with a C4-style container or component view: `.group`s for ' +
   'the system or module boundaries, `.node`s for the containers/components (technology in ' +
-  '`.meta`), `.external` nodes for people and outside systems, labelled `.edge`s, and the ' +
-  'new/changed/removed pieces marked.\n' +
+  '`.meta`), `.external` nodes for people and outside systems, labelled `.edge`s, EVERY part ' +
+  'with its state class, `data-when` on what exists on one side only, and `data-part` / ' +
+  '`data-layer` on the components (see "Change states, views and clickable parts").\n' +
   '- `cloud`: only if you detected that category (see the anti-hallucination rule in step 1 of ' +
   '"Process" — never invent infra you did not see in real files of the repo). Markdown: first ' +
   'the BIG PICTURE (what the whole deployed system does, which cloud pieces exist and how they ' +
@@ -216,7 +243,7 @@ const ANALYZE_PR_BASE_PROMPT =
   'the system). Exactly TWO `@@@HTML` blocks: the 1st the complete cloud system of the repo (at ' +
   'most 10 services, one `.group` per provider or domain, the service type in `.meta`, e.g. ' +
   '"Lambda", "DynamoDB", "R2"), the 2nd a zoom on the area the PR modifies (at most 6 services), ' +
-  'marking the services it touches with `.changed` or `.new`.\n' +
+  'marking the services it touches with `.is-changed` or `.is-new` and the rest `.is-same`.\n' +
   '- `endpoint`: only if you detected that category. Markdown documenting method + path, params, ' +
   'body and responses of each new/changed endpoint, plus at least one runnable `@@@SNIPPET` ' +
   '(`curl` or a `.http` file, `language=http`) to try it locally.\n' +
@@ -227,6 +254,10 @@ const ANALYZE_PR_BASE_PROMPT =
   '@@@SECTION kind=summary\n' +
   '- What changed: the apply-coupon endpoint is added.\n' +
   '- Why it matters: first point where a customer changes the cart total.\n' +
+  '@@@POINT kind=check layer=1 at="src/services/coupon-service.ts:18"\n' +
+  '`discountRate` is applied without an upper bound: a 100% coupon makes the total 0.\n' +
+  '@@@POINT kind=note layer=2 at="src/routes/carts.ts:26"\n' +
+  'Every failure maps to 409, including an expired code.\n' +
   '@@@SECTION kind=walkthrough\n' +
   'Read the service first, then the route that exposes it.\n' +
   '@@@LAYER cohort="Apply-coupon endpoint" title="Coupon validation service" files="src/services/coupon-service.ts:1-21"\n' +
@@ -250,14 +281,14 @@ const ANALYZE_PR_BASE_PROMPT =
   '`CouponService` is added, independent from `CartService`.\n' +
   '@@@HTML\n' +
   '<div class="diagram">\n' +
-  '  <div class="group"><span class="label">Shopwave</span>\n' +
+  '  <div class="group is-same" data-part="Shopwave API"><span class="label">Shopwave API</span>\n' +
   '    <div class="row">\n' +
-  '      <div class="node"><span class="name">API</span><span class="meta">Node.js</span></div>\n' +
-  '      <div class="edge new">delegates validation</div>\n' +
-  '      <div class="node new"><span class="name">CouponService</span><span class="meta">TypeScript</span></div>\n' +
+  '      <div class="node is-changed" data-part="Cart routes" data-layer="2"><span class="name">Cart routes</span><span class="meta">Express</span></div>\n' +
+  '      <div class="edge is-new" data-when="after">delegates validation</div>\n' +
+  '      <div class="node is-new" data-when="after" data-part="CouponService" data-layer="1"><span class="name">CouponService</span><span class="meta">TypeScript</span></div>\n' +
   '    </div>\n' +
   '  </div>\n' +
-  '  <div class="legend"><span class="tag new">NEW</span></div>\n' +
+  '  <div class="legend"><span class="tag is-new"></span><span class="tag is-changed"></span><span class="tag is-same"></span></div>\n' +
   '</div>\n' +
   '@@@END_HTML\n' +
   '@@@SECTION kind=cloud\n' +
@@ -277,9 +308,9 @@ const ANALYZE_PR_BASE_PROMPT =
   '@@@END_HTML\n' +
   '@@@HTML\n' +
   '<div class="row">\n' +
-  '  <div class="node changed"><span class="name">API + CouponService</span><span class="meta">Lambda</span></div>\n' +
-  '  <div class="edge">reads and writes</div>\n' +
-  '  <div class="node"><span class="name">Carts</span><span class="meta">DynamoDB</span></div>\n' +
+  '  <div class="node is-changed" data-part="API"><span class="name">API + CouponService</span><span class="meta">Lambda</span></div>\n' +
+  '  <div class="edge is-same">reads and writes</div>\n' +
+  '  <div class="node is-same" data-part="Carts"><span class="name">Carts</span><span class="meta">DynamoDB</span></div>\n' +
   '</div>\n' +
   '@@@END_HTML\n' +
   '@@@SECTION kind=endpoint\n' +

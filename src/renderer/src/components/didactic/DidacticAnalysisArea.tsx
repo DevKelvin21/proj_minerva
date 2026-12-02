@@ -15,7 +15,9 @@ import { DidacticSectionCard } from './DidacticSectionCard'
 import { Markdown } from '../ui/Markdown'
 import { Button } from '../ui/Button'
 import { Callout } from '../ui/Callout'
-import { DiagramView } from './DiagramView'
+import { DiagramChangeViews } from './DiagramChangeViews'
+import { ReviewPointList } from './ReviewPointList'
+import { summaryWithoutReviewList, type ReviewPoint } from '../../../../shared/review-points'
 import { CodeSnippet } from './CodeSnippet'
 import { DidacticPlaceholder } from './DidacticPlaceholder'
 import { HarnessActivityLog } from './HarnessActivityLog'
@@ -105,10 +107,20 @@ interface SectionMeta {
  * the body; without a heading it falls back to "Endpoint".
  */
 function sectionMeta(
-  section: { kind: DidacticSection['kind']; markdown: string },
+  section: { kind: DidacticSection['kind']; markdown: string; points?: ReviewPoint[] },
   t: TFunction,
 ): SectionMeta {
   const fallback = t(`didactic.sections.${section.kind}`)
+  if (section.kind === 'summary' && section.points && section.points.length > 0) {
+    // The points are listed under the Markdown: a "What to review" list the
+    // model wrote anyway would say the same thing twice.
+    return {
+      title: fallback,
+      icon: SECTION_ICON.summary,
+      monoTitle: false,
+      markdown: summaryWithoutReviewList(section.markdown),
+    }
+  }
   if (section.kind === 'endpoint') {
     const { title, body } = splitEndpointHeading(section.markdown)
     if (title)
@@ -231,7 +243,7 @@ function WalkthroughBody({
  * Diagramas de una sección `cloud` (T77): a diferencia de `architecture`/
  * `schema` (un `diagram` único), acá `diagrams` es un array de hasta 2 —
  * cada uno con su propio subtítulo fijo por posición
- * (`cloudDiagramSubtitle`) y su propio `ExpandableResource`/`DiagramView`.
+ * (`cloudDiagramSubtitle`) y su propio `ExpandableResource`/`DiagramChangeViews`.
  * Con el array vacío no renderiza nada (la sección se sostiene solo con el
  * markdown de arriba, sin huecos visuales).
  *
@@ -262,7 +274,7 @@ function renderCloudDiagrams(
             })
           }
         >
-          <DiagramView diagram={diagram} framed={false} />
+          <DiagramChangeViews diagram={diagram} framed={false} />
         </ExpandableResource>
       </div>
     )
@@ -296,6 +308,7 @@ function renderSection(
       }
     >
       {meta.markdown.trim().length > 0 && <Markdown content={meta.markdown} images={false} />}
+      {section.kind === 'summary' && section.points && <ReviewPointList points={section.points} />}
       {section.kind === 'walkthrough' && (
         <WalkthroughBody cohorts={section.cohorts} onOpenLayer={onOpenLayer} />
       )}
@@ -304,7 +317,7 @@ function renderSection(
           label={t('didactic.resources.expandDiagram')}
           onExpand={() => onExpand({ kind: 'diagram', title: meta.title, diagram: section.diagram })}
         >
-          <DiagramView key={section.diagram.source} diagram={section.diagram} framed={false} />
+          <DiagramChangeViews key={section.diagram.source} diagram={section.diagram} framed={false} />
         </ExpandableResource>
       )}
       {section.kind === 'cloud' && renderCloudDiagrams(section.diagrams, meta.title, onExpand, t)}
@@ -359,6 +372,7 @@ function renderDraftSection(
       }
     >
       {meta.markdown.trim().length > 0 && <Markdown content={meta.markdown} images={false} />}
+      {section.kind === 'summary' && section.points && <ReviewPointList points={section.points} />}
       {section.kind === 'walkthrough' && (
         <WalkthroughBody cohorts={section.cohorts} onOpenLayer={onOpenLayer} />
       )}
@@ -371,7 +385,7 @@ function renderDraftSection(
               onExpand({ kind: 'diagram', title: meta.title, diagram: section.diagram })
           }}
         >
-          <DiagramView key={section.diagram.source} diagram={section.diagram} framed={false} />
+          <DiagramChangeViews key={section.diagram.source} diagram={section.diagram} framed={false} />
         </ExpandableResource>
       )}
       {section.kind === 'cloud' &&

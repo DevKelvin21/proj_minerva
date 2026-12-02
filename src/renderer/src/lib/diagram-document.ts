@@ -24,7 +24,12 @@
  * `themeCssVariables`) and the diagram kit (`shared/diagram-kit.ts`) derives
  * the short names the model uses.
  */
-import { DIAGRAM_KIT_CSS } from '../../../shared/diagram-kit'
+import {
+  DIAGRAM_KIT_CSS,
+  DIAGRAM_PART_STATES,
+  type DiagramStateLabels,
+  type DiagramView,
+} from '../../../shared/diagram-kit'
 import type { ThemeAppearance } from '../../../shared/theme/themes'
 
 /** No network at all: inline styles and data: images/fonts only. */
@@ -100,6 +105,14 @@ const URL_ATTRIBUTES = new Set([
 const DATA_IMAGE_RE = /^data:image\/(?:png|gif|jpeg|webp);base64,[a-z0-9+/=\s]+$/i
 
 /**
+ * Attributes only the parent sets (`HtmlDiagram.tsx`): a diagram cannot
+ * pretend a part is already selected. The data attributes the model may
+ * write (`data-part`, `data-layer`, `data-when`) are plain text the parent
+ * validates when it reads them (`lib/diagram-interaction.ts`).
+ */
+const PARENT_ONLY_ATTRIBUTES = new Set(['data-selected'])
+
+/**
  * Whether an attribute survives sanitizing. Event handlers never do; URL
  * attributes only as an in-document `#id` reference (SVG `<use>`, markers)
  * or, for `src`, an inline raster image.
@@ -107,6 +120,7 @@ const DATA_IMAGE_RE = /^data:image\/(?:png|gif|jpeg|webp);base64,[a-z0-9+/=\s]+$
 export function isAllowedAttribute(name: string, value: string): boolean {
   const lower = name.toLowerCase()
   if (lower.startsWith('on')) return false
+  if (PARENT_ONLY_ATTRIBUTES.has(lower)) return false
   if (!URL_ATTRIBUTES.has(lower)) return true
   const trimmed = value.trim()
   if (lower === 'href' || lower === 'xlink:href') return /^#[\w-]+$/.test(trimmed)
@@ -160,25 +174,65 @@ function cssDeclaration(name: string, value: string): string {
   return name + ': ' + value + ';'
 }
 
+/**
+ * A CSS string literal for a label of ours (translated state tags): quotes,
+ * backslashes, controls and angle brackets are escaped, so no text can close
+ * the string or the `<style>` element. Capped at 40 characters.
+ */
+export function cssString(value: string): string {
+  let out = ''
+  for (const ch of Array.from(value).slice(0, 40)) {
+    const code = ch.codePointAt(0) ?? 0
+    if (ch === '"' || ch === '\\' || ch === '<' || ch === '>' || code < 0x20 || code === 0x7f) {
+      out += '\\' + code.toString(16) + ' '
+    } else {
+      out += ch
+    }
+  }
+  return '"' + out + '"'
+}
+
+/** Extra settings of a diagram document; every field is optional. */
+export interface DiagramDocumentOptions {
+  /** Translated state tags; the kit's English defaults otherwise. */
+  stateLabels?: DiagramStateLabels
+  /** Initial `data-view` of the root (the parent changes it in place afterwards). */
+  view?: DiagramView
+  /** `data-interactive` on the root: hover/focus/selected looks of `[data-part]`. */
+  interactive?: boolean
+}
+
 /** The full srcdoc of a diagram: CSP, theme properties, kit, then the sanitized body. */
 export function buildDiagramDocument(
   body: string,
   themeVariables: Record<string, string>,
   appearance: ThemeAppearance,
+  options: DiagramDocumentOptions = {},
 ): string {
   const declarations = Object.entries(themeVariables)
     .map(([name, value]) => cssDeclaration(name, value))
     .join('')
+  const stateLabels = options.stateLabels
+  const labels = stateLabels
+    ? ':root{' +
+      DIAGRAM_PART_STATES.map((state) => '--state-label-' + state + ': ' + cssString(stateLabels[state]) + ';').join('') +
+      '}'
+    : ''
+  const view = options.view && options.view !== 'changes' ? ' data-view="' + options.view + '"' : ''
   return (
     '<!doctype html><html data-appearance="' +
     (appearance === 'light' ? 'light' : 'dark') +
-    '"><head><meta charset="utf-8">' +
+    '"' +
+    view +
+    (options.interactive ? ' data-interactive=""' : '') +
+    '><head><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="' +
     DIAGRAM_CSP +
     '"><style>:root{' +
     declarations +
     '}' +
     DIAGRAM_KIT_CSS +
+    labels +
     '</style></head><body>' +
     body +
     '</body></html>'

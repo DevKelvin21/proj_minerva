@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildAnalyzeSystemPrompt } from './analyze-pr'
+import { StreamSectionParser } from '../stream-parser'
 import { DIAGRAM_KIT_CLASSES, DIAGRAM_KIT_CSS, DIAGRAM_KIT_VARIABLES } from '../../../shared/diagram-kit'
 
 describe('buildAnalyzeSystemPrompt', () => {
@@ -65,6 +66,46 @@ describe('buildAnalyzeSystemPrompt', () => {
     for (const variable of prompt.matchAll(/`(--[a-z-]+)`/g)) {
       expect(DIAGRAM_KIT_VARIABLES as readonly string[], variable[1]).toContain(variable[1])
     }
+  })
+
+  it('asks for structured review points instead of a "What to review" list', () => {
+    const prompt = buildAnalyzeSystemPrompt('en')
+    expect(prompt).toContain('`@@@POINT kind=<check|note> layer=<n> at="<path>:<line>"`')
+    expect(prompt).toContain('2 to 6 `@@@POINT` markers')
+    expect(prompt).toContain('Do NOT also write a "What to review" list')
+  })
+
+  it('asks architecture diagrams for change states, before/after tags and clickable parts', () => {
+    const prompt = buildAnalyzeSystemPrompt('en')
+    for (const token of ['`.is-new`', '`.is-changed`', '`.is-same`', '`.is-removed`', 'data-when="before"', 'data-when="after"', 'data-part="<short label>"', 'data-layer="<n>"']) {
+      expect(prompt, token).toContain(token)
+    }
+  })
+
+  it('has an example the real parser reads back, points and states included', () => {
+    const prompt = buildAnalyzeSystemPrompt('en')
+    const example = prompt.slice(
+      prompt.indexOf('@@@SECTION kind=summary\n'),
+      prompt.indexOf('Do not repeat the word "Example"'),
+    )
+    const parser = new StreamSectionParser()
+    parser.push(example)
+    const sections = parser.finalize(() => {})
+    const summary = sections.find((s) => s.kind === 'summary')
+    expect(summary?.kind === 'summary' && summary.points).toEqual([
+      expect.objectContaining({ kind: 'check', layer: 1, path: 'src/services/coupon-service.ts', line: 18 }),
+      expect.objectContaining({ kind: 'note', layer: 2, path: 'src/routes/carts.ts', line: 26 }),
+    ])
+    expect(summary?.markdown).not.toContain('@@@')
+    const architecture = sections.find((s) => s.kind === 'architecture')
+    expect(architecture?.kind === 'architecture' && architecture.diagram.source).toContain(
+      'class="node is-new" data-when="after" data-part="CouponService" data-layer="1"',
+    )
+    // The layer numbers of the example points match its walkthrough.
+    const walkthrough = sections.find((s) => s.kind === 'walkthrough')
+    const titles = walkthrough?.kind === 'walkthrough' ? walkthrough.cohorts.flatMap((c) => c.layers.map((l) => l.title)) : []
+    expect(titles[0]).toBe('Coupon validation service')
+    expect(titles[1]).toBe('Route wiring and handler')
   })
 
   it('asks for a guided walkthrough anchored to the diff', () => {
