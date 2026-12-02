@@ -258,6 +258,10 @@ author's Spanish logs, not maintained)
 - `MINERVA_MOCK_INCOMING_COMMENT_MS=<ms>` / `MINERVA_MOCK_INCOMING_REVIEW_MS=<ms>` (mock only): a
   reviewer opens a line thread on / requests changes on api#482 that long after startup, to exercise
   the activity inbox. Pair with a short `MINERVA_WATCH_INTERVAL_MS`.
+- `MINERVA_MOCK_LARGE_PR=1` (mock only): adds shopwave/web#250, 81 files with one 4,000-line file, for
+  performance work; off by default so the e2e universe stays the same. `MINERVA_PERF_IPC=1` logs each
+  IPC call's channel and duration from main. Method and numbers: `docs/perf-2026-12.md` (measure startup
+  with raw CDP: Playwright's attach is slower on big pages and skews "time to Home").
 - `MINERVA_MOCK_UPDATER=1|notify|error` scripted updater UI · `MINERVA_UPDATER=off` kill switch (e2e default).
 - Packaging: `npm run dist:mac:dir` / `dist:mac`, `dist:dir` / `dist` (Linux).
 
