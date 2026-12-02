@@ -7,6 +7,8 @@ import {
   closeMinerva,
   launchMinerva,
   openPrDetails,
+  openPrFromList,
+  prList,
   setViewport,
   type MinervaApp,
   type Page,
@@ -68,7 +70,7 @@ async function openAccounts(page: Page): Promise<void> {
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
   await expect(page.locator('#accounts-menu-panel')).toBeVisible()
 }
-const aside = (page: Page) => page.locator('aside[aria-label]')
+const aside = (page: Page) => prList(page)
 /** Rendered text only (not aria-labels or titles). */
 const visibleText = (page: Page) => page.evaluate(() => document.body.innerText)
 
@@ -114,7 +116,7 @@ test('Azure only: Azure identity in the header, no GitHub text, Azure parity in 
     await expect(pr105.locator('[data-review]')).toHaveAttribute('title', 'Rejected')
 
     // Detail #101: tags, auto-complete, branch policies (required + optional).
-    await aside(page).getByText('Checkout v2: order status and currency').first().click()
+    await openPrFromList(page, 'Checkout v2: order status and currency')
     await openPrDetails(page)
     await expect(page.getByText('Open in Azure DevOps').first()).toBeVisible()
     await expect(page.getByRole('list', { name: 'Tags' })).toContainText('checkout-v2')
@@ -133,10 +135,10 @@ test('Azure only: Azure identity in the header, no GitHub text, Azure parity in 
     await attachScreenshot(page, testInfo, 'azure-only-header-detail-en')
 
     // #102: a -5 vote reads "Waiting for author"; #105: conflicts + "Rejected".
-    await aside(page).getByText('Checkout v2: submit validation').first().click()
+    await openPrFromList(page, 'Checkout v2: submit validation')
     await openPrDetails(page)
     await expect(page.getByRole('list', { name: 'Reviewers' })).toContainText('Waiting for author')
-    await aside(page).getByText('Refund ledger').first().click()
+    await openPrFromList(page, 'Refund ledger')
     await openPrDetails(page)
     await expect(page.locator('[data-merge-status="conflicts"]')).toHaveText('Merge conflicts')
     await expect(page.getByRole('list', { name: 'Reviewers' })).toContainText('Rejected')
@@ -161,7 +163,7 @@ test('Azure only: Azure identity in the header, no GitHub text, Azure parity in 
     await openPrDetails(page)
     await expect(page.getByRole('list', { name: 'Revisores' })).toContainText('Rechazado')
     await expect(page.locator('[data-merge-status="conflicts"]')).toHaveText('Conflictos de merge')
-    await aside(page).getByText('Checkout v2: order status and currency').first().click()
+    await openPrFromList(page, 'Checkout v2: order status and currency')
     await openPrDetails(page)
     await expect(page.getByRole('list', { name: 'Directivas de rama' })).toContainText('opcional')
     expect(await visibleText(page)).not.toMatch(/GitHub|gh auth/)

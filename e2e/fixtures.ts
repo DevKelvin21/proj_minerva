@@ -197,15 +197,123 @@ export async function setViewport(page: Page, width: number, height: number): Pr
   )
 }
 
+/** The sidebar's pull request list (column or drawer). */
+export function prList(page: Page): Locator {
+  return page.getByTestId('pr-list')
+}
+
 /**
- * Opens the PR bar's "Details" popover (author, provider link, each
- * reviewer's vote, checks, work items, labels, "Change target branch…").
- * No-op when it is already open.
+ * Opens a PR from the sidebar list. While a PR is under review the sidebar
+ * sits as its rail: unfold it first (it stays unfolded for the session).
+ */
+export async function openPrFromList(page: Page, title: string): Promise<void> {
+  if ((await prList(page).count()) === 0) await page.getByTestId('sidebar-toggle').click()
+  await prList(page).getByText(title).first().click()
+}
+
+/** A center view the review navigator's Layers mode lists. */
+export type ReviewViewId =
+  | 'overview'
+  | 'conversation'
+  | 'architecture'
+  | 'endpoints'
+  | 'schema'
+  | 'setup'
+  | 'cloud'
+
+/** The navigator entry of a center view (Overview, Conversation, an analysis section). */
+export function navItem(page: Page, view: ReviewViewId): Locator {
+  return page.locator('[data-testid="nav-item"][data-view="' + view + '"]')
+}
+
+/**
+ * Brings the review navigator up (its drawer on the narrow tiers, its
+ * column when folded) on `mode` (Layers by default).
+ */
+export async function showNavigator(page: Page, mode: 'Layers' | 'Files' = 'Layers'): Promise<void> {
+  // The PR's detail first: until it lands there is no header, navigator or toggle.
+  await expect(page.getByTestId('review-layout')).toBeVisible({ timeout: 20_000 })
+  if ((await page.getByTestId('review-navigator').count()) === 0) {
+    const drawerToggle = page.getByTestId('navigator-drawer-toggle')
+    if ((await drawerToggle.count()) > 0) await drawerToggle.click()
+    else await page.getByTestId('navigator-toggle').click()
+  }
+  // By id, not name: the helpers work in every UI language.
+  const tab = page.locator('#review-nav-' + mode.toLowerCase())
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
+}
+
+/** Shows a view in the review's center from the navigator's Layers mode. */
+export async function showReviewView(page: Page, view: ReviewViewId): Promise<void> {
+  await showNavigator(page, 'Layers')
+  await navItem(page, view).click()
+  await expect(page.getByTestId('review-center')).toHaveAttribute('data-view', view)
+}
+
+/** The navigator's Files mode, and `path`'s full diff in the center (the first file without one). */
+export async function showFiles(page: Page, path?: string): Promise<void> {
+  if (path) {
+    await showNavigator(page, 'Files')
+    await page.getByTestId('file-tree').locator('[title="' + path + '"]').first().click()
+  } else {
+    // "Show Files" (palette): the file view on the picked file, else the PR's first file.
+    await page.keyboard.press((process.platform === 'darwin' ? 'Meta' : 'Control') + '+k')
+    await page.keyboard.type('Show Files')
+    await page.getByRole('option', { name: /Show Files/ }).first().click()
+  }
+  await expect(page.getByTestId('review-center')).toHaveAttribute('data-view', 'file')
+}
+
+/**
+ * Opens the Overview's "Details" card (author, branches, commits, the
+ * provider link, each reviewer's vote, checks, work items, labels). No-op
+ * when it is already open.
  */
 export async function openPrDetails(page: Page): Promise<void> {
-  const details = page.getByTestId('pr-details')
-  const open = await details.evaluate((node) => (node as HTMLDetailsElement).open)
-  if (!open) await details.locator('summary').click()
+  if ((await page.getByTestId('review-center').getAttribute('data-view')) !== 'overview') {
+    await showReviewView(page, 'overview')
+  }
+  const toggle = page.getByTestId('overview-details').locator('button[aria-expanded]').first()
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  await expect(page.getByTestId('pr-details')).toBeVisible()
+}
+
+/**
+ * Opens the header's stack chip panel: the stack map, the branches and
+ * "Change target branch…". No-op when it is already open.
+ */
+export async function openStackPanel(page: Page): Promise<void> {
+  const chip = page.getByTestId('stack-chip')
+  if ((await chip.getAttribute('aria-expanded')) !== 'true') await chip.click()
+  await expect(page.getByTestId('stack-panel')).toBeVisible()
+}
+
+/**
+ * Picks an option of the diff header's ONE "View" menu (Split view, Unified
+ * view, Wrap lines) and checks it took: the menu, reopened, shows it ticked
+ * (or, for Wrap lines, flipped).
+ */
+export async function pickDiffView(
+  page: Page,
+  option: 'Split view' | 'Unified view' | 'Wrap lines',
+): Promise<void> {
+  const menu = page.getByTestId('diff-view-menu').first()
+  const item = page.getByRole('menuitemcheckbox', { name: option })
+  await menu.click()
+  const before = await item.getAttribute('aria-checked')
+  await item.click()
+  await menu.click()
+  const expected = option === 'Wrap lines' ? String(before !== 'true') : 'true'
+  await expect(item).toHaveAttribute('aria-checked', expected)
+  await page.keyboard.press('Escape')
+  await expect(item).toHaveCount(0)
+}
+
+/** Opens the header's "Submit review" popover (review form + merge options). No-op when open. */
+export async function openSubmitReview(page: Page): Promise<void> {
+  const trigger = page.getByTestId('submit-review')
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click()
+  await expect(page.getByTestId('submit-review-popover')).toBeVisible()
 }
 
 /**
@@ -225,28 +333,49 @@ export async function openRepoPage(page: Page, fullName: string): Promise<void> 
 }
 
 /**
- * Shows the Analysis tab of the right AI panel. The panel opens on Ask (the
- * chat) by default; the choice is remembered, so this is a no-op when the
- * analysis is already on screen.
+ * Shows the analysis: the review's Overview (its state, summary, review
+ * points; "Analyze PR" before there is one). No-op when it is on screen.
  */
 export async function openAnalysisTab(page: Page): Promise<void> {
-  await aiPanelTab(page, 'Analysis').click()
+  if ((await page.getByTestId('review-center').getAttribute('data-view')) === 'overview') return
+  await showReviewView(page, 'overview')
 }
 
-/** Shows the Ask tab (the side-panel chat) of the right AI panel. */
-export async function openAskTab(page: Page): Promise<void> {
-  await aiPanelTab(page, 'Ask').click()
-}
-
-function aiPanelTab(page: Page, name: 'Ask' | 'Analysis'): Locator {
+/** The context panel's switch (Activity or This layer | Ask AI). */
+export function contextTab(page: Page, name: 'Activity' | 'This layer' | 'Ask AI'): Locator {
   return page
-    .getByRole('tablist', { name: 'AI panel views' })
+    .getByRole('tablist', { name: 'Context panel views' })
     .getByRole('tab', { name, exact: true })
 }
 
-/** Picks a tab of the didactic panel (Overview, Architecture, Endpoints, Data). */
+/** Shows Ask AI (the chat) in the context panel, bringing the panel up first. */
+export async function openAskTab(page: Page): Promise<void> {
+  await expect(page.getByTestId('review-layout')).toBeVisible({ timeout: 20_000 })
+  if ((await page.locator('#context-tab-ask').count()) === 0) {
+    await page.getByTestId('context-panel-toggle').click()
+  }
+  await page.locator('#context-tab-ask').click()
+}
+
+/** The main window's center view for each of the detached window's topic tabs. */
+const VIEW_OF_TOPIC: Record<string, ReviewViewId> = {
+  Overview: 'overview',
+  Architecture: 'architecture',
+  Endpoints: 'endpoints',
+  Data: 'schema',
+}
+
+/**
+ * Picks a topic of the analysis: a tab of the detached window (Overview,
+ * Architecture, Endpoints, Data), or, in the main window, the navigator's
+ * matching view (Data = Schema).
+ */
 export async function openInsightTab(page: Page, name: string): Promise<void> {
-  await page.getByTestId('insight-tabs').first().getByRole('tab', { name, exact: true }).click()
+  if (page.url().includes('#didactic')) {
+    await page.getByTestId('insight-tabs').first().getByRole('tab', { name, exact: true }).click()
+    return
+  }
+  await showReviewView(page, VIEW_OF_TOPIC[name])
 }
 
 /** The analysis' HTML diagrams: sandboxed srcdoc iframes (`HtmlDiagram.tsx`). */

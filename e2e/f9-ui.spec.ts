@@ -39,7 +39,7 @@ test('el banner del panel sella la config de generación (no la vigente)', async
 
   await window.getByText('Add POST /carts/:id/apply-coupon').first().click()
   await openAnalysisTab(window)
-  await window.getByRole('button', { name: 'Analyze PR' }).click()
+  await window.getByTestId('didactic-placeholder').getByRole('button', { name: 'Analyze PR' }).click()
   await expect(window.getByRole('button', { name: /Re-?analyze/i })).toBeEnabled({
     timeout: 90_000,
   })

@@ -1,4 +1,12 @@
-import { test, expect, setViewport, attachScreenshot, expandThread } from './fixtures'
+import {
+  test,
+  expect,
+  setViewport,
+  attachScreenshot,
+  expandThread,
+  openPrFromList,
+  showReviewView,
+} from './fixtures'
 import type { Locator, Page } from './fixtures'
 
 /**
@@ -12,9 +20,6 @@ import type { Locator, Page } from './fixtures'
  * (its first read at the commit fails).
  */
 
-const aside = (page: Page) => page.locator('aside')
-const tab = (page: Page, name: RegExp) =>
-  page.getByRole('tablist', { name: 'Pull request views' }).getByRole('tab', { name })
 const card = (page: Page, threadId: string) =>
   page.locator('[data-thread-id="' + threadId + '"]').first()
 const group = (page: Page, path: string) =>
@@ -23,7 +28,7 @@ const group = (page: Page, path: string) =>
 const RULES = 'src/Services/Checkout/Rules/CheckoutRulesForCustomerGroups.cs'
 
 async function openPr(page: Page, title: string): Promise<void> {
-  await aside(page).getByText(title).first().click()
+  await openPrFromList(page, title)
   await expect(page.getByRole('heading', { name: title }).first()).toBeVisible()
 }
 
@@ -55,7 +60,7 @@ test('Azure #102: code as commented, Latest switch, removed file, header at a ti
   window,
 }, testInfo) => {
   await openPr(window, 'Checkout v2: submit validation')
-  await tab(window, /^Conversation/).click()
+  await showReviewView(window, 'conversation')
 
   // The removed file's group says which push removed it (push 1 of 2 -> push 2).
   await expect(group(window, RULES).getByTestId('group-removed')).toHaveText('removed in push 2')
@@ -100,9 +105,9 @@ test('Azure #102: code as commented, Latest switch, removed file, header at a ti
   await attachScreenshot(window, testInfo, 'outdated-azure-102')
 
   // Tiled: the long path gives way from the left; count and pills keep their room.
-  // 1016 = half a 1080p screen (960) plus the 56px sidebar rail the md tier docks:
-  // the review column gets the width a 960 window gave it before the rail.
-  await setViewport(window, 1016, 1080)
+  // 700 wide: the Conversation gets ~640px next to the sidebar rail (the navigator
+  // and the context panel are drawers there), narrow enough to cut the long path.
+  await setViewport(window, 700, 1080)
   await expect(removed.getByTestId('thread-path')).toBeVisible()
   const truncated = await removed
     .getByTestId('thread-path')
@@ -124,7 +129,7 @@ test('Azure #102: code as commented, Latest switch, removed file, header at a ti
   await attachScreenshot(window, testInfo, 'outdated-azure-102-tiled')
 
   // Narrower still: the pills wrap under the path instead of covering the count.
-  await setViewport(window, 760, 1000)
+  await setViewport(window, 560, 1000)
   await expectHeaderClear(removed)
   await removed.scrollIntoViewIfNeeded()
   await attachScreenshot(window, testInfo, 'outdated-azure-102-narrow')
@@ -134,7 +139,7 @@ test('GitHub #470: commit origins, a removed file, and a failed read with Retry'
   window,
 }, testInfo) => {
   await openPr(window, 'Add rate limiting middleware to public endpoints')
-  await tab(window, /^Conversation/).click()
+  await showReviewView(window, 'conversation')
 
   // Removed in some later push (GitHub has no push numbers).
   await expect(group(window, 'src/lib/token-bucket.ts').getByTestId('group-removed')).toHaveText(

@@ -1,4 +1,13 @@
-import { test, expect, attachScreenshot, setViewport } from './fixtures'
+import {
+  test,
+  expect,
+  attachScreenshot,
+  setViewport,
+  navItem,
+  openPrFromList,
+  showFiles,
+  showReviewView,
+} from './fixtures'
 
 /**
  * Port de scripts/smoke-e2e.mjs (T4). El grueso del flujo (lista → detalle →
@@ -19,15 +28,12 @@ test('flujo T4: lista → detalle → Archivos → publicar comentario general',
 
   // Señal inequívoca del diff (nombre de archivo del fixture): el título del
   // PR también contiene "refunds", así que un regex laxo pasaría sin diff.
-  await window.getByText('Files').first().click()
+  await showFiles(window)
   await expect(window.getByText('2026070401_create_refunds.sql').first()).toBeVisible()
 
   // Volver a Conversación y publicar por el composer GENERAL (identificado
   // por su placeholder: desde T8 hay varios textareas de replies de hilos).
-  await window
-    .getByRole('tablist', { name: 'Pull request views' })
-    .getByRole('tab', { name: /^Conversation/ })
-    .click()
+  await showReviewView(window, 'conversation')
   const composer = window.locator('textarea[placeholder*="Write a comment on this pull request"]')
   await composer.fill('Comentario de humo e2e — publicado vía Playwright')
   // Nombre EXACTO: /comentar/i también matchea "· 1 comentario" en el header
@@ -42,18 +48,17 @@ test('flujo T4: lista → detalle → Archivos → publicar comentario general',
   await attachScreenshot(window, testInfo, 'general-comment-479')
 })
 
-test('Conversation reads top to bottom: composer under the description, grouped threads, quiet headers, real tabs', async ({
+test('Conversation reads top to bottom: composer under the description, grouped threads, quiet headers, one place for threads', async ({
   window,
 }, testInfo) => {
-  await window.locator('aside').getByText('Fix cart rounding').first().click()
+  await openPrFromList(window, 'Fix cart rounding')
   await expect(window.getByRole('heading', { name: 'Fix cart rounding' }).first()).toBeVisible()
 
-  // A real tablist: Conversation is the selected tab; the Comments tab says what it counts.
-  const tablist = window.getByRole('tablist', { name: 'Pull request views' })
-  const conversationTab = tablist.getByRole('tab', { name: 'Conversation' })
-  await expect(conversationTab).toHaveAttribute('aria-selected', 'true')
-  await expect(tablist.getByRole('tab', { name: 'Comments · 2 open' })).toBeVisible()
-  const panel = window.getByRole('tabpanel', { name: 'Conversation' })
+  // The navigator's Conversation entry says how many threads are open, and shows the view.
+  await expect(navItem(window, 'conversation')).toContainText('2')
+  await showReviewView(window, 'conversation')
+  await expect(navItem(window, 'conversation')).toHaveAttribute('aria-current', 'page')
+  const panel = window.getByTestId('conversation-view')
 
   // The general composer sits right under the description, before the threads.
   const composer = panel.getByLabel('General comment', { exact: true })
@@ -107,20 +112,24 @@ test('Conversation reads top to bottom: composer under the description, grouped 
   await expect(general).toContainText('General comment posted with the keyboard')
   await expect(composer).toHaveValue('')
 
-  // Arrow keys move between the tabs (and switch them).
-  await conversationTab.focus()
+  // The general comment just posted is an open thread too: 3 now. The filter row
+  // (the old Comments tab) narrows the same list.
+  await expect(navItem(window, 'conversation')).toContainText('3')
+  const filters = window.getByRole('group', { name: 'Filter threads' })
+  await filters.getByRole('button', { name: /^Open \d+$/ }).click()
+  await expect(panel.locator('[data-thread-id]')).toHaveCount(3)
+  await attachScreenshot(window, testInfo, 'conversation-open-filter')
+  await filters.getByRole('button', { name: /^All \d+$/ }).click()
+  await expect(panel.locator('[data-thread-id]')).toHaveCount(7)
+
+  // Arrow keys move between the navigator's Layers | Files switch (and switch it).
+  const modes = window.getByRole('tablist', { name: 'Navigator views' })
+  await modes.getByRole('tab', { name: 'Layers' }).focus()
   await window.keyboard.press('ArrowRight')
-  const filesTab = tablist.getByRole('tab', { name: /^Files/ })
-  await expect(filesTab).toHaveAttribute('aria-selected', 'true')
-  await expect(filesTab).toBeFocused()
-  await window.keyboard.press('ArrowRight')
-  // The general comment just posted is an open thread too: 3 now.
-  const commentsTab = tablist.getByRole('tab', { name: 'Comments · 3 open' })
-  await expect(commentsTab).toHaveAttribute('aria-selected', 'true')
-  await expect(window.getByRole('group', { name: 'Filter threads' })).toBeVisible()
-  await attachScreenshot(window, testInfo, 'comments-tab')
+  await expect(modes.getByRole('tab', { name: 'Files' })).toHaveAttribute('aria-selected', 'true')
+  await expect(modes.getByRole('tab', { name: 'Files' })).toBeFocused()
   await window.keyboard.press('Home')
-  await expect(conversationTab).toHaveAttribute('aria-selected', 'true')
+  await expect(modes.getByRole('tab', { name: 'Layers' })).toHaveAttribute('aria-selected', 'true')
 
   // Tiled (a quarter of a 1080p screen): still readable, no horizontal overflow.
   await setViewport(window, 960, 540)

@@ -6,6 +6,9 @@ import {
   mainWindow,
   setViewport,
   attachScreenshot,
+  openPrFromList,
+  openStackPanel,
+  showFiles,
 } from './fixtures'
 import type { Page } from './fixtures'
 
@@ -345,23 +348,23 @@ test('stack navigator: prev/next, next disabled on the last PR, cleared by a PR 
   await window.keyboard.press('Escape')
   await expect(overview(window)).toBeVisible()
 
-  // "Continue reviewing #102" restores the review with the tab that was open.
+  // "Continue reviewing #102" restores the review with the view that was open.
   await window.getByTestId('continue-review').click()
   await expect(prHeader(window)).toContainText('#102')
-  await window.getByRole('tab', { name: /^Files/ }).click()
-  await expect(window.getByRole('tab', { name: /^Files/ })).toHaveAttribute('aria-selected', 'true')
+  await showFiles(window)
   await window.getByTestId('home-button').click()
   await expect(overview(window)).toBeVisible()
   await expect(overview(window).getByTestId('continue-review')).toContainText('#102')
   await attachScreenshot(window, testInfo, 'home-overview-continue')
   await overview(window).getByTestId('continue-review').click()
   await expect(prHeader(window)).toContainText('#102')
-  await expect(window.getByRole('tab', { name: /^Files/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(window.getByTestId('review-center')).toHaveAttribute('data-view', 'file')
   await expect(window.getByTestId('stack-nav')).toBeVisible()
 
-  // A PR of ANOTHER stack opened from the sidebar: its stack map shows, the navigator is gone.
-  await sidebar(window).getByText('Checkout v2: client models').first().click()
+  // A PR of ANOTHER stack opened from the sidebar: its stack map (the header's stack chip) shows, the navigator is gone.
+  await openPrFromList(window, 'Checkout v2: client models')
   await expect(prHeader(window)).toContainText('#110')
+  await openStackPanel(window)
   await expect(window.getByRole('region', { name: 'Stack' })).toBeVisible()
   await expect(window.getByTestId('stack-nav')).toHaveCount(0)
 })

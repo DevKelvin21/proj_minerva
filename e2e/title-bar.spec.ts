@@ -72,7 +72,7 @@ test('the AI chip follows the analysis of the PR under review', async ({ window 
   await expect(chip).toContainText('Not analyzed')
 
   await openAnalysisTab(window)
-  await window.getByRole('button', { name: 'Analyze PR' }).click()
+  await window.getByTestId('didactic-placeholder').getByRole('button', { name: 'Analyze PR' }).click()
   await expect(chip).toHaveAttribute('data-ai-status', 'ready', { timeout: 90_000 })
   await expect(chip).toContainText('Ready')
 

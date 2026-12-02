@@ -5,6 +5,10 @@ import {
   closeMinerva,
   openPrDetails,
   openAnalysisTab,
+  openPrFromList,
+  prList,
+  showFiles,
+  showReviewView,
   launchMinerva,
   type MinervaApp,
 } from './fixtures'
@@ -34,7 +38,7 @@ const test = base.extend<{ confirmAnswer: 'accept' | 'decline'; minerva: Minerva
   },
 })
 
-const aside = (page: Page) => page.locator('aside')
+const aside = (page: Page) => prList(page)
 const AZURE_REPOS = [
   'contoso/Platform/orders-api',
   'contoso/Platform/storefront-web',
@@ -74,7 +78,7 @@ test('Azure repos listed with the Azure icon; detail, diff and thread statuses',
   await attachScreenshot(window, testInfo, 'azure-list')
 
   // Detail of #108.
-  await aside(window).getByText('Fix cart rounding').first().click()
+  await openPrFromList(window, 'Fix cart rounding')
   await openPrDetails(window)
   await expect(window.getByText('Open in Azure DevOps').first()).toBeVisible()
   await expect(window.getByRole('list', { name: 'Reviewers' })).toContainText('Ada Lovelace')
@@ -82,21 +86,21 @@ test('Azure repos listed with the Azure icon; detail, diff and thread statuses',
     'Cart total is off by a cent',
   )
 
-  // Threads: Azure-only statuses render as badges.
+  // Threads (the Conversation): Azure-only statuses render as badges.
+  await showReviewView(window, 'conversation')
   for (const status of ['pending', 'wont_fix', 'by_design', 'closed']) {
     await expect(window.locator('[data-thread-status="' + status + '"]').first()).toBeVisible()
   }
-  await expect(window.getByText('Pending: should this accept readonly arrays?')).toBeVisible()
+  await expect(
+    window.getByTestId('conversation-view').getByText('Pending: should this accept readonly arrays?'),
+  ).toBeVisible()
   // System and deleted threads are filtered out.
   await expect(window.getByText('Ada Lovelace voted 10')).toHaveCount(0)
   await expect(window.getByText('Never mind.')).toHaveCount(0)
   await attachScreenshot(window, testInfo, 'azure-conversation')
 
   // Files: the patch was built in main from blobs.
-  await window
-    .getByText(/^Files/)
-    .first()
-    .click()
+  await showFiles(window)
   await expect(window.getByText('@@').first()).toBeVisible()
   await expect(
     window.getByText('Math.round(item.price * 100) * item.qty', { exact: false }).first(),
@@ -105,18 +109,18 @@ test('Azure repos listed with the Azure icon; detail, diff and thread statuses',
 })
 
 test('Azure: renamed + binary files, and an outdated thread', async ({ window }, testInfo) => {
-  await aside(window).getByText('Rename network module').first().click()
-  await window
-    .getByText(/^Files/)
-    .first()
-    .click()
+  await openPrFromList(window, 'Rename network module')
+  await showFiles(window)
   await expect(window.getByText('virtual-network').first()).toBeVisible()
   await window.getByText('logo.png').first().click()
   await expect(window.getByText(/No preview available|[Ss]in vista previa/).first()).toBeVisible()
   await attachScreenshot(window, testInfo, 'azure-rename-binary')
 
-  await aside(window).getByText('Checkout v2: submit validation').first().click()
-  await expect(window.getByText('Validate the status before saving.')).toBeVisible()
+  await openPrFromList(window, 'Checkout v2: submit validation')
+  await showReviewView(window, 'conversation')
+  await expect(
+    window.getByTestId('conversation-view').getByText('Validate the status before saving.'),
+  ).toBeVisible()
   await expect(window.getByText('Outdated').first()).toBeVisible()
 })
 
@@ -127,11 +131,8 @@ test('Azure: renamed + binary files, and an outdated thread', async ({ window },
 test('Azure: a stacked PR with deleted files lists every file and shows the removed lines', async ({
   window,
 }, testInfo) => {
-  await aside(window).getByText('Checkout v2: submit endpoint').first().click()
-  await window
-    .getByText(/^Files/)
-    .first()
-    .click()
+  await openPrFromList(window, 'Checkout v2: submit endpoint')
+  await showFiles(window)
   for (const name of [
     'CheckoutEndpoints.cs',
     'LegacyCheckoutController.cs',
@@ -314,7 +315,7 @@ test('AI (MINERVA_MOCK_AI=1) analyzes an Azure PR through the real context pipel
   expect(analysis.sections[0].markdown).toContain('src/cart/total.ts')
 
   // And the panel shows it for the PR.
-  await aside(window).getByText('Fix cart rounding').first().click()
+  await openPrFromList(window, 'Fix cart rounding')
   await openAnalysisTab(window)
   await expect(window.getByText('repository snapshot ready').first()).toBeVisible()
   await openPrDetails(window)

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { test, expect, launchMinerva, closeMinerva, attachScreenshot } from './fixtures'
+import { test, expect, launchMinerva, closeMinerva, attachScreenshot, showFiles } from './fixtures'
 
 /**
  * The app PACKAGED by electron-builder, launched from the unpacked binary in
@@ -96,7 +96,7 @@ test('the packaged app starts, exposes the preload and serves the fixtures from 
     await expect(window.getByText('#479').first()).toBeVisible()
     // The fixture's file name, not a loose regex: the PR title also contains
     // "refunds" and would mask a diff that fails to load.
-    await window.getByText('Files').first().click()
+    await showFiles(window)
     await expect(window.getByText('2026070401_create_refunds.sql').first()).toBeVisible()
 
     await attachScreenshot(window, testInfo, 'packaged-archivos-479')

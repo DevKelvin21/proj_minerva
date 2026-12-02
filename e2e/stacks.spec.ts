@@ -8,7 +8,7 @@ import {
   mainWindow,
   setViewport,
   attachScreenshot,
-  openPrDetails,
+  openStackPanel,
   openRepoPage,
 } from './fixtures'
 import type { Page } from './fixtures'
@@ -139,6 +139,8 @@ test('PR detail of #102 shows its stack map; chips navigate; target branch form 
   await openStacks(window)
   await card(window, 102).click()
   await expect(header(window)).toContainText('Checkout v2: submit validation')
+  // The header's stack chip opens the stack map.
+  await openStackPanel(window)
 
   const stack = window.getByRole('region', { name: 'Stack', exact: true })
   const map = stack.getByRole('list', { name: 'Stack map' })
@@ -152,7 +154,7 @@ test('PR detail of #102 shows its stack map; chips navigate; target branch form 
   await expect(stack).toContainText('Same feature in storefront-web (#110 and #104)')
   await attachScreenshot(window, testInfo, 'pr-detail-stack-map')
 
-  // Short window (horizontal half): the map stays visible under the PR bar.
+  // Short window (horizontal half): the map stays visible under the PR header.
   await setViewport(window, 1920, 540)
   const shortStack = window.getByRole('region', { name: 'Stack', exact: true })
   await expect(shortStack).toBeVisible()
@@ -162,8 +164,7 @@ test('PR detail of #102 shows its stack map; chips navigate; target branch form 
   await setViewport(window, 1920, 1080)
 
   // "Change target branch…": validated, explains the consequence, writes nothing here.
-  await openPrDetails(window)
-  await header(window).getByRole('button', { name: 'Change target branch…' }).click()
+  await window.getByTestId('stack-panel').getByRole('button', { name: 'Change target branch…' }).click()
   const form = window.getByRole('form', { name: 'Change target branch' })
   const input = form.getByRole('textbox')
   await expect(input).toHaveValue('feature/checkout-v2-models')
@@ -182,6 +183,7 @@ test('PR detail of #102 shows its stack map; chips navigate; target branch form 
   // Chips open the other PRs of the stack.
   await map.getByRole('button', { name: /#101/ }).click()
   await expect(header(window)).toContainText('Checkout v2: order status and currency')
+  await openStackPanel(window)
   await expect(window.getByRole('region', { name: 'Stack', exact: true })).toContainText(
     'First in the stack',
   )
@@ -213,6 +215,7 @@ test('retarget (accepted): the orphan badge clears and #105 targets main', async
     await expect(header(window)).toContainText('Refund ledger')
     // The header now carries the note (the repo page is gone with Home).
     await expect(note).toHaveCount(0)
+    await openStackPanel(window)
     await expect(window.getByTestId('pr-branches')).toHaveText('feature/refund-ledger → main')
     await expect(header(window).getByRole('status')).toContainText(
       '#105 now targets main (was feature/refund-schema). Its diff is now against main.',
@@ -253,6 +256,7 @@ test('retarget: a base changed behind the UI is a CONFLICT that explains and ref
     await expect(alert).toContainText('changed since this view loaded')
     await attachScreenshot(window, testInfo, 'retarget-conflict')
     // The refresh lands: the detail now shows main and the orphan is gone.
+    await openStackPanel(window)
     await expect(window.getByTestId('pr-branches')).toHaveText('feature/refund-ledger → main')
     await openRepoPage(window, ORDERS_API)
     await expect(card(window, 101)).toBeVisible()
