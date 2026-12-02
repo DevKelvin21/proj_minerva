@@ -202,8 +202,9 @@ export function layerHunks(
       if (piece.length === 0) return
       const oldLines = piece.filter((line) => line.kind !== 'add').length
       const newLines = piece.filter((line) => line.kind !== 'del').length
-      const oldStart = oldLines === 0 ? pieceOld - 1 : pieceOld
-      const newStart = newLines === 0 ? pieceNew - 1 : pieceNew
+      // A side with no lines names the line BEFORE the change (0 for a new or deleted file).
+      const oldStart = oldLines === 0 ? Math.max(0, pieceOld - 1) : pieceOld
+      const newStart = newLines === 0 ? Math.max(0, pieceNew - 1) : pieceNew
       result.push({
         header: '@@ -' + oldStart + ',' + oldLines + ' +' + newStart + ',' + newLines + ' @@',
         oldStart,

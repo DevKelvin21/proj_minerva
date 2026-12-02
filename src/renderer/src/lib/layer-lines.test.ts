@@ -44,6 +44,12 @@ describe('layerHunks', () => {
     expect(pieces[1].header).toBe('@@ -18,3 +19,4 @@')
   })
 
+  it('names a new file\'s empty old side as line 0', () => {
+    const added = parsePatch('@@ -0,0 +1,3 @@\n+a\n+b\n+c')
+    const keys = layerFocus({ path: 'n.ts', ranges: [{ start: 1, end: 1 }] }, { status: 'added' }).keys
+    expect(layerHunks(added, keys)[0].header).toBe('@@ -0,0 +1,3 @@')
+  })
+
   it('keeps the whole diff for a whole-file reference', () => {
     expect(layerHunks(hunks, new Set())).toEqual(hunks)
   })
