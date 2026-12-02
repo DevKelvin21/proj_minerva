@@ -4,7 +4,9 @@ import { icons } from '../ui/icons'
 import { flattenLayers } from '../../lib/walkthrough'
 import { DidacticSectionCard } from './DidacticSectionCard'
 import { Markdown } from '../ui/Markdown'
-import { DiagramView } from './DiagramView'
+import { DiagramChangeViews } from './DiagramChangeViews'
+import { ReviewPointList } from './ReviewPointList'
+import { reviewPointsOf } from '../../../../shared/review-points'
 import { CodeSnippet } from './CodeSnippet'
 import { ExpandableResource } from './ExpandableResource'
 import type { ViewerResource } from './ResourceViewer'
@@ -113,6 +115,7 @@ export function AnalysisSectionCard({
       }
     >
       {meta.markdown.trim().length > 0 && <Markdown content={meta.markdown} images={false} />}
+      {section.kind === 'summary' && <ReviewPointList points={reviewPointsOf([section])} />}
       {section.kind === 'walkthrough' && <WalkthroughBody cohorts={section.cohorts} />}
       {streaming && <StreamingCursor />}
       {diagrams.map((diagram, i) => {
@@ -133,7 +136,7 @@ export function AnalysisSectionCard({
                 })
               }
             >
-              <DiagramView diagram={diagram} framed={false} />
+              <DiagramChangeViews diagram={diagram} framed={false} />
             </ExpandableResource>
           </div>
         )

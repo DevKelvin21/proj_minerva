@@ -13,13 +13,17 @@ import {
   reviewColumnsAreDrawers,
 } from '../../lib/layout'
 import { findFlatLayer } from '../../lib/walkthrough'
+import type { DiagramPartState } from '../../lib/diagram-interaction'
+import { DIAGRAM_SECTION_VIEWS } from '../../lib/review-nav'
 import {
   reviewLeftFootprint,
   useAppStore,
   type ContextPanelMode,
+  type ReviewView,
 } from '../../stores/app-store'
 import { useChatDraft, useChatStore } from '../../stores/chat-store'
 import { AskTab } from '../chat/AskTab'
+import { Badge, type BadgeTone } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Drawer } from '../ui/Drawer'
 import { Icon } from '../ui/Icon'
@@ -155,7 +159,7 @@ function ContextBody(): React.JSX.Element {
         {...contextPanel}
         className={`min-h-0 flex-1 flex-col ${mode === 'context' ? 'flex' : 'hidden'}`}
       >
-        <SelectedCard />
+        <SelectedCard view={view} />
         {onLayer ? <LayerContextPanel /> : <ActivityPanel />}
       </div>
       <div
@@ -215,27 +219,48 @@ function AskScope(): React.JSX.Element | null {
   )
 }
 
+/** Pill tone of each change state (the diagram kit's colors: new green, changed blue, removed red). */
+const STATE_TONE: Record<DiagramPartState, BadgeTone> = {
+  new: 'success',
+  changed: 'info',
+  same: 'neutral',
+  removed: 'danger',
+}
+
 /**
  * The diagram part the reviewer picked last (clickable diagram parts report
- * it through `selectDiagramNode`): what it is, and its layer when known.
- * Nothing shows until a diagram reports a pick.
+ * it through `selectDiagramNode`): its name, its change state and the
+ * walkthrough layer that changes it, one click away. Only on the views that
+ * draw diagrams; nothing shows until a diagram reports a pick.
  */
-function SelectedCard(): React.JSX.Element | null {
+function SelectedCard({ view }: { view: ReviewView }): React.JSX.Element | null {
   const { t } = useTranslation()
+  const { flatLayers } = useReviewAnalysis()
   const selection = useAppStore((s) => s.diagramSelection)
   const clear = useAppStore((s) => s.selectDiagramNode)
   const openLayer = useAppStore((s) => s.openLayer)
-  if (!selection) return null
-  const layer = selection.layer
+  if (!selection || !DIAGRAM_SECTION_VIEWS.has(view)) return null
+  const layer = findFlatLayer(flatLayers, selection.layer)
   return (
     <section
-      className="m-2 flex shrink-0 flex-col gap-1 rounded-md border border-accent/40 bg-accent/5 p-2.5 text-xs"
+      className="m-2 flex shrink-0 flex-col gap-1.5 rounded-md border border-accent/40 bg-accent/5 p-2.5 text-xs"
       data-testid="diagram-selection"
       aria-label={t('reviewLayout.context.selected')}
+      aria-live="polite"
     >
-      <p className="flex items-center gap-1.5 font-semibold text-text">
-        <Icon icon={icons.selection} size="sm" className="text-accent" />
-        <span className="min-w-0 flex-1 truncate">{selection.label}</span>
+      <p className="text-[10px] font-semibold tracking-wide text-muted uppercase">
+        {t('reviewLayout.context.selected')}
+      </p>
+      <p className="flex min-w-0 items-center gap-1.5 font-semibold text-text">
+        <Icon icon={icons.selection} size="sm" className="shrink-0 text-accent" />
+        <span className="min-w-0 flex-1 truncate" data-testid="diagram-selection-label">
+          {selection.label}
+        </span>
+        {selection.state && (
+          <Badge size="sm" tone={STATE_TONE[selection.state]} data-testid="diagram-selection-state">
+            {t(`didactic.diagram.states.${selection.state}`)}
+          </Badge>
+        )}
         <IconButton
           size="xs"
           icon={<Icon icon={icons.close} size="xs" />}
@@ -243,11 +268,19 @@ function SelectedCard(): React.JSX.Element | null {
           onClick={() => clear(null)}
         />
       </p>
-      {selection.detail && <p className="text-muted">{selection.detail}</p>}
-      {layer && (
-        <Button variant="link" size="xs" className="self-start" onClick={() => openLayer(layer, null)}>
-          {t('reviewLayout.context.openSelectedLayer')}
+      {layer ? (
+        <Button
+          variant="link"
+          size="xs"
+          className="min-w-0 self-start"
+          onClick={() => openLayer(layer.ref, null)}
+        >
+          <span className="truncate">
+            {t('reviewLayout.context.openSelectedLayer', { index: layer.index + 1, title: layer.layer.title })}
+          </span>
         </Button>
+      ) : (
+        <p className="text-muted">{t('reviewLayout.context.selectedNoLayer')}</p>
       )}
     </section>
   )

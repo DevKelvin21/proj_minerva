@@ -17,8 +17,9 @@ interface HtmlDiagramProps {
   source: string
   /**
    * Lightbox mode (`DiagramZoomPan`): a fixed layout width so the zoom has a
-   * natural size to scale, and no pointer events so dragging pans the view
-   * instead of landing inside the frame.
+   * natural size to scale. Without `onSelectNode` the frame takes no pointer
+   * events, so dragging pans the view instead of landing inside the frame;
+   * with it, the frame gets them and `DiagramZoomPan` pans from its document.
    */
   naturalSize?: boolean
   /** Fires once the document loaded and was measured (to fit the zoom). */
@@ -34,8 +35,9 @@ interface HtmlDiagramProps {
   view?: DiagramView
   /**
    * Makes the diagram's `[data-part]` elements clickable and focusable
-   * (Enter/Space) and reports the validated part. Never fires in lightbox
-   * mode, and the frame still runs no script: the listeners are the parent's.
+   * (Enter/Space) and reports the validated part, in lightbox mode too (the
+   * zoom pans from the frame's document there). The frame still runs no
+   * script: the listeners are the parent's.
    */
   onSelectNode?: (node: DiagramNodeSelection) => void
 }
@@ -81,7 +83,7 @@ export function HtmlDiagram({
   const { appearance, colors } = useResolvedAppearance()
   const contrast = useAppearanceStore((s) => s.settings.contrast)
   const body = useMemo(() => sanitizeDiagramHtml(source), [source])
-  const interactive = onSelectNode !== undefined && !naturalSize
+  const interactive = onSelectNode !== undefined
   const stateLabels = useMemo<DiagramStateLabels>(
     () => ({
       new: t('didactic.diagram.states.new'),
@@ -243,7 +245,10 @@ export function HtmlDiagram({
       onLoad={handleLoad}
       data-testid="html-diagram"
       data-view={view}
-      className={'block border-0 bg-transparent ' + (naturalSize ? 'pointer-events-none' : 'w-full')}
+      className={
+        'block border-0 bg-transparent ' +
+        (naturalSize ? (interactive ? '' : 'pointer-events-none') : 'w-full')
+      }
       style={{
         // Layout and paint inside the frame never spill into the app's.
         contain: 'strict',

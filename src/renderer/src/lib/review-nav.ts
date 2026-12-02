@@ -44,3 +44,13 @@ export function availableSectionViews(
     count: counts.get(view) ?? 0,
   }))
 }
+
+/**
+ * Views drawn as one wide diagram stage per diagram (the others: cards with
+ * snippets). Typed over strings so any review view can be checked against it.
+ */
+export const DIAGRAM_SECTION_VIEWS: ReadonlySet<string> = new Set<SectionViewId>([
+  'architecture',
+  'schema',
+  'cloud',
+])

@@ -872,12 +872,10 @@ export const en = {
       layers: 'Layers',
       filesChanged: 'Files changed',
       reviewPoints: 'Review points',
-      pointKinds: '{{checks}} to check · {{notes}} notes',
+      pointKinds_one: '{{checks}} to check · {{count}} note',
+      pointKinds_other: '{{checks}} to check · {{count}} notes',
       pointsFromSummary: 'From the summary’s “What to review”',
-      pointKind: {
-        check: 'To check',
-        note: 'Note',
-      },
+      pointLayer: 'Layer {{index}} · {{title}}',
       noPoints: 'The analysis names no review points.',
       noLayers: 'No walkthrough in this analysis.',
       notAnalyzed: 'Analyze the PR to see it.',
@@ -909,6 +907,7 @@ export const en = {
     },
     section: {
       missing: 'The analysis has no such section.',
+      partsHint: 'Click a part to see its state and layer',
     },
     context: {
       ariaLabel: 'Context',
@@ -933,7 +932,8 @@ export const en = {
       scopeFile: 'File · {{path}}',
       askAboutThis: 'Ask about this',
       selected: 'Selected in the diagram',
-      openSelectedLayer: 'Open its layer',
+      openSelectedLayer: 'Open layer {{index}} · {{title}}',
+      selectedNoLayer: 'No layer of the walkthrough changes this part.',
     },
     activity: {
       filters: 'Show in the timeline',

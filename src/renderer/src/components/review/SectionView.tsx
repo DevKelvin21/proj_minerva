@@ -1,11 +1,19 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DidacticDiagram } from '../../../../shared/types'
 import { useLayoutTier } from '../../hooks/use-layout-tier'
 import { useReviewAnalysis } from '../../hooks/use-review-analysis'
-import { sectionViewOf, type SectionViewId } from '../../lib/review-nav'
+import {
+  diagramHasChangeViews,
+  diagramHasParts,
+  type DiagramNodeSelection,
+  type DiagramView as DiagramViewMode,
+} from '../../lib/diagram-interaction'
+import { DIAGRAM_SECTION_VIEWS, sectionViewOf, type SectionViewId } from '../../lib/review-nav'
+import type { LayerRef } from '../../lib/walkthrough'
 import { useAppStore, type DiagramSelection } from '../../stores/app-store'
 import { AnalysisSectionCard, StreamingCursor } from '../didactic/AnalysisSection'
+import { DiagramViewSwitch } from '../didactic/DiagramChangeViews'
 import { DiagramZoomPan } from '../didactic/DiagramZoomPan'
 import { ExpandButton } from '../didactic/ExpandButton'
 import { ResourceViewer, type ViewerResource } from '../didactic/ResourceViewer'
@@ -19,11 +27,8 @@ import {
 } from '../didactic/section-meta'
 import { EmptyState } from '../ui/EmptyState'
 import { Icon } from '../ui/Icon'
-import { icons } from '../ui/icons'
+import { icons, type IconGlyph } from '../ui/icons'
 import { Markdown } from '../ui/Markdown'
-
-/** Views drawn as one wide diagram stage per diagram; the others as cards with snippets. */
-const DIAGRAM_VIEWS: ReadonlySet<SectionViewId> = new Set(['architecture', 'schema', 'cloud'])
 
 /**
  * One analysis section full width in the center: Architecture impact,
@@ -52,7 +57,7 @@ export function SectionView({ view }: { view: SectionViewId }): React.JSX.Elemen
             icon={icons[view === 'endpoints' ? 'endpoint' : view]}
             title={streaming ? t('didactic.analysis.analyzing') : t('reviewLayout.section.missing')}
           />
-        ) : DIAGRAM_VIEWS.has(view) ? (
+        ) : DIAGRAM_SECTION_VIEWS.has(view) ? (
           mine.map((section, i) => (
             <DiagramSection
               key={i}
@@ -70,27 +75,30 @@ export function SectionView({ view }: { view: SectionViewId }): React.JSX.Elemen
   )
 }
 
+/** Maps a diagram's 1-based layer number to the walkthrough layer (`flattenLayers` order). */
+function useLayerOfNumber(): (layer: number | undefined) => LayerRef | null {
+  const { flatLayers } = useReviewAnalysis()
+  return (layer) => (layer === undefined ? null : (flatLayers[layer - 1]?.ref ?? null))
+}
+
 /**
- * A diagram section: its explanation, then one wide stage per diagram. The
- * stage is where diagram view switches (Changes / Before / After) and
- * clickable parts plug in: `viewSwitch` renders above the diagram, and
- * `onSelectNode` receives the part the reviewer picked (a layer opens it,
- * and the context panel's "Selected" card shows it).
+ * A diagram section: its explanation, then one wide stage per diagram, each
+ * with its own Changes / Before / After switch (when the diagram marks
+ * states) and clickable parts (when it has any).
  */
 function DiagramSection({
   section,
   onExpand,
   onSelectNode,
-  viewSwitch,
 }: {
   section: AnySection
   onExpand: (resource: ViewerResource) => void
-  onSelectNode?: (selection: DiagramSelection) => void
-  viewSwitch?: ReactNode
+  onSelectNode: (selection: DiagramSelection) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   const meta = sectionMeta(section, t)
   const diagrams = sectionDiagrams(section)
+  const layerOf = useLayerOfNumber()
   return (
     <section className="flex min-w-0 flex-col gap-3" data-testid="diagram-section">
       {meta.markdown.trim().length > 0 && (
@@ -114,8 +122,9 @@ function DiagramSection({
           subtitle={section.kind === 'cloud' ? cloudDiagramSubtitle(i, t) : null}
           kindIcon={SECTION_ICON[section.kind]}
           onExpand={onExpand}
-          onSelectNode={onSelectNode}
-          viewSwitch={viewSwitch}
+          onSelectNode={(node) =>
+            onSelectNode({ label: node.label, state: node.state, layer: layerOf(node.layer) })
+          }
         />
       ))}
     </section>
@@ -123,34 +132,48 @@ function DiagramSection({
 }
 
 /**
- * One diagram, wide, with the zoom / pan stage (zoom, fit, reset) and a way
- * into the full-window viewer. `onSelectNode` is the hook for clickable
- * diagram parts; the frame does not report picks yet, so nothing calls it
- * today.
+ * One diagram, wide, with the zoom / pan stage (zoom, fit, reset; drag pans,
+ * a click on a part selects it, Enter / Space too) and a way into the
+ * full-window viewer. An HTML diagram that marks change states gets the
+ * Changes / Before / After switch in its header.
+ * `onSelectNode` receives the part the reviewer picks (only wired when the
+ * diagram has parts); the context panel's Selected card shows it.
  */
-export function DiagramStage({
+function DiagramStage({
   diagram,
   title,
   subtitle,
   kindIcon,
   onExpand,
-  viewSwitch,
+  onSelectNode,
 }: {
   diagram: DidacticDiagram
   title: string
   subtitle: string | null
-  kindIcon: (typeof SECTION_ICON)[keyof typeof SECTION_ICON]
+  kindIcon: IconGlyph
   onExpand: (resource: ViewerResource) => void
-  onSelectNode?: (selection: DiagramSelection) => void
-  viewSwitch?: ReactNode
+  onSelectNode?: (node: DiagramNodeSelection) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const [view, setView] = useState<DiagramViewMode>('changes')
+  const isHtml = diagram.format === 'html'
+  const hasViews = isHtml && diagramHasChangeViews(diagram.source)
+  const hasParts = isHtml && diagramHasParts(diagram.source)
+  const switchNode = hasViews ? <DiagramViewSwitch value={view} onChange={setView} /> : null
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-panel" data-testid="diagram-stage">
-      <div className="flex min-h-9 items-center gap-2 border-b border-border py-1 pr-1.5 pl-3">
+    <div
+      className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-panel"
+      data-testid="diagram-stage"
+    >
+      <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-2 border-b border-border py-1 pr-1.5 pl-3">
         <Icon icon={kindIcon} size="sm" className="shrink-0 text-accent" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">{subtitle ?? title}</span>
-        {viewSwitch}
+        {hasParts && (
+          <span className="hidden text-[11px] text-muted lg:inline">
+            {t('reviewLayout.section.partsHint')}
+          </span>
+        )}
+        {switchNode}
         <ExpandButton
           onExpand={() => onExpand({ kind: 'diagram', title, diagram })}
           label={t('didactic.resources.expandDiagram')}
@@ -158,7 +181,11 @@ export function DiagramStage({
         />
       </div>
       <div className="h-[min(62vh,640px)] min-h-[320px]">
-        <DiagramZoomPan diagram={diagram} />
+        <DiagramZoomPan
+          diagram={diagram}
+          view={hasViews ? view : undefined}
+          onSelectNode={hasParts ? onSelectNode : undefined}
+        />
       </div>
     </div>
   )

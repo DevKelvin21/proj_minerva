@@ -33,6 +33,7 @@ import type {
 } from '../../../shared/types'
 import { prKey, type ScmAuthStatus, type ScmProviderId } from '../../../shared/scm'
 import type { LayerRef } from '../lib/walkthrough'
+import type { DiagramPartState } from '../lib/diagram-interaction'
 import { DEFAULT_SETTINGS_PAGE, isSettingsPageId, type SettingsPageId } from '../lib/settings-pages'
 import type { LineSide } from '../lib/line-threads'
 import type { ViewerFilter } from '../lib/dashboard'
@@ -70,7 +71,8 @@ export type LayerVerdict = 'good' | 'changes' | 'question'
  */
 export interface DiagramSelection {
   label: string
-  detail?: string
+  /** From the part's `is-*` class (`new`, `changed`, `same`, `removed`). */
+  state?: DiagramPartState
   layer: LayerRef | null
 }
 
@@ -283,7 +285,7 @@ interface AppState {
    * whole diff. Session only.
    */
   layerLinesOnly: boolean
-  /** The diagram part picked last (see `DiagramSelection`); reset per PR. */
+  /** The diagram part picked last (see `DiagramSelection`); reset per PR and when the center changes view. */
   diagramSelection: DiagramSelection | null
   /** Bumped on every layer pick (even the same one again): the layer view scrolls to it again. */
   layerPickToken: number
@@ -474,7 +476,11 @@ interface AppState {
    * Layers mode for a file no layer covers).
    */
   openFile: (path: string, navMode?: NavMode) => void
-  /** Records the diagram part the reviewer picked; with a layer, also opens it. */
+  /**
+   * Records the diagram part the reviewer picked (`null` clears it) and shows
+   * the context panel's Selected card: docked, the panel opens on its context
+   * view; its "Open layer" button then opens the part's layer.
+   */
   selectDiagramNode: (selection: DiagramSelection | null) => void
   setExpandedThreadId: (threadId: string | null) => void
   /** Shows the file view on `path` with the thread `threadId` opened and scrolled to. */
@@ -712,7 +718,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSidebarView: (view) => set({ sidebarView: view }),
   bumpScmData: () => set((state) => ({ scmDataVersion: state.scmDataVersion + 1 })),
   setSearchQuery: (query) => set({ searchQuery: query }),
-  setReviewView: (view) => set({ reviewView: view, navigatorDrawerOpen: false }),
+  setReviewView: (view) =>
+    set((state) => ({
+      reviewView: view,
+      navigatorDrawerOpen: false,
+      // A remounted diagram no longer marks the part: the Selected card would point at nothing.
+      diagramSelection: view === state.reviewView ? state.diagramSelection : null,
+    })),
   setNavMode: (mode) => set({ navMode: mode }),
   toggleNavigator: () =>
     set((state) =>
@@ -781,8 +793,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       selectedFilePath: path,
     }),
   selectDiagramNode: (selection) => {
-    set({ diagramSelection: selection, contextPanelMode: 'context' })
-    if (selection?.layer) get().openLayer(selection.layer, null)
+    set({ diagramSelection: selection })
+    if (!selection) return
+    set({ contextPanelMode: 'context' })
+    if (!reviewColumnsAreDrawers(widthTier(window.innerWidth))) set({ contextPanelOpen: true })
   },
   setExpandedThreadId: (threadId) => set({ expandedThreadId: threadId }),
   openLineThread: (path, line, threadId) =>

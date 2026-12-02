@@ -883,12 +883,10 @@ export const es: MessageShape<typeof en> = {
       layers: 'Capas',
       filesChanged: 'Archivos cambiados',
       reviewPoints: 'Puntos de revisión',
-      pointKinds: '{{checks}} por verificar · {{notes}} notas',
+      pointKinds_one: '{{checks}} por verificar · {{count}} nota',
+      pointKinds_other: '{{checks}} por verificar · {{count}} notas',
       pointsFromSummary: 'Del “Qué revisar” del resumen',
-      pointKind: {
-        check: 'Por verificar',
-        note: 'Nota',
-      },
+      pointLayer: 'Capa {{index}} · {{title}}',
       noPoints: 'El análisis no nombra puntos de revisión.',
       noLayers: 'Este análisis no trae recorrido.',
       notAnalyzed: 'Analiza el PR para verlo.',
@@ -920,6 +918,7 @@ export const es: MessageShape<typeof en> = {
     },
     section: {
       missing: 'El análisis no trae esta sección.',
+      partsHint: 'Haz clic en una parte para ver su estado y su capa',
     },
     context: {
       ariaLabel: 'Contexto',
@@ -944,7 +943,8 @@ export const es: MessageShape<typeof en> = {
       scopeFile: 'Archivo · {{path}}',
       askAboutThis: 'Preguntar sobre esto',
       selected: 'Seleccionado en el diagrama',
-      openSelectedLayer: 'Abrir su capa',
+      openSelectedLayer: 'Abrir la capa {{index}} · {{title}}',
+      selectedNoLayer: 'Ninguna capa del recorrido cambia esta parte.',
     },
     activity: {
       filters: 'Mostrar en la línea de tiempo',

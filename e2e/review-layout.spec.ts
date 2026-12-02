@@ -85,10 +85,11 @@ test('a PR opens on the Overview: rail, navigator, center and context panel, one
   await expect(window.getByTestId('overview-status')).toHaveText('Ready', { timeout: 30_000 })
   await expect(window.getByTestId('analysis-generated-at')).toContainText('Analyzed')
   await expect(window.getByTestId('stat-layers')).toContainText('3')
-  await expect(window.getByTestId('stat-points')).toContainText('3')
-  await expect(window.getByTestId('review-point')).toHaveCount(3)
+  await expect(window.getByTestId('stat-points')).toContainText('4')
+  await expect(window.getByTestId('stat-points')).toContainText(/3 to check · 1 note(?!s)/)
+  await expect(window.getByTestId('review-point')).toHaveCount(4)
   await expect(window.getByTestId('overview-summary')).toContainText('Why it matters')
-  // The "What to review" bullets moved to the Review points card.
+  // The points live in the Review points card, not in the summary.
   await expect(window.getByTestId('overview-summary')).not.toContainText('The discount clamp')
   await expect(window.getByTestId('before-merge-ready')).toBeVisible()
   await expect(window.getByTestId('before-merge-threads')).toHaveText('2 open threads')

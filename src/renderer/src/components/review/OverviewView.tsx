@@ -5,11 +5,13 @@ import { useLayoutTier } from '../../hooks/use-layout-tier'
 import { useMergeOptions } from '../../hooks/use-merge-options'
 import { useReviewAnalysis } from '../../hooks/use-review-analysis'
 import { useReviewData } from '../../hooks/use-review-data'
-import { countReviewPoints, extractReviewPoints, leadParagraph, type ReviewPoint } from '../../lib/review-points'
+import { reviewPointsOf, summaryWithoutReviewList, type ReviewPointView } from '../../../../shared/review-points'
+import { leadParagraph } from '../../lib/markdown-parts'
 import { layerVerdictKey, resolveLayerFiles, type FlatLayer } from '../../lib/walkthrough'
 import { useAppStore } from '../../stores/app-store'
 import type { AnySection } from '../didactic/section-meta'
 import { AnalysisGate } from '../didactic/DidacticAnalysisArea'
+import { Badge } from '../ui/Badge'
 import { Callout } from '../ui/Callout'
 import { DiffStat } from '../ui/DiffStat'
 import { Icon } from '../ui/Icon'
@@ -39,7 +41,9 @@ export function OverviewView(): React.JSX.Element {
     () => analysis.sections.find((section) => section.kind === 'summary')?.markdown ?? '',
     [analysis.sections],
   )
-  const { points, rest } = useMemo(() => extractReviewPoints(summary), [summary])
+  const points = useMemo(() => reviewPointsOf(analysis.sections), [analysis.sections])
+  // The points get their own card: the summary's "What to review" list would say them twice.
+  const rest = useMemo(() => summaryWithoutReviewList(summary), [summary])
   const lede = useMemo(() => leadParagraph(rest), [rest])
 
   const popOut = (
@@ -106,7 +110,7 @@ function AnalysisCards({
   sections: readonly AnySection[]
   streaming: boolean
   summaryRest: string
-  points: ReviewPoint[]
+  points: readonly ReviewPointView[]
 }): React.JSX.Element {
   const { t } = useTranslation()
   const hasSummary = sections.some((section) => section.kind === 'summary')
@@ -130,7 +134,13 @@ function AnalysisCards({
 }
 
 /** The three numbers of the Overview: layers, files changed, review points. */
-function StatCards({ points, hasAnalysis }: { points: ReviewPoint[]; hasAnalysis: boolean }): React.JSX.Element {
+function StatCards({
+  points,
+  hasAnalysis,
+}: {
+  points: readonly ReviewPointView[]
+  hasAnalysis: boolean
+}): React.JSX.Element {
   const { t } = useTranslation()
   const { pr, files, filesLoading } = useReviewData()
   const { flatLayers, walkthrough } = useReviewAnalysis()
@@ -142,8 +152,9 @@ function StatCards({ points, hasAnalysis }: { points: ReviewPoint[]; hasAnalysis
   const fileCount = pr.changedFiles ?? (filesLoading ? null : files.length)
   const changed = additions + deletions
   const cohorts = walkthrough.cohorts ?? []
-  const counts = countReviewPoints(points)
-  const kinds = counts.check + counts.note > 0
+  const checks = points.filter((point) => point.kind === 'check').length
+  const notes = points.filter((point) => point.kind === 'note').length
+  const kinds = checks + notes > 0
 
   const openFirstLayer = (entry: FlatLayer): void =>
     openLayer(entry.ref, resolveLayerFiles(entry.layer, files).known[0]?.path ?? null)
@@ -209,7 +220,7 @@ function StatCards({ points, hasAnalysis }: { points: ReviewPoint[]; hasAnalysis
             <StatNumber value={points.length} />
             <p className="text-[11px] text-muted">
               {kinds
-                ? t('reviewLayout.overview.pointKinds', { checks: counts.check, notes: counts.note })
+                ? t('reviewLayout.overview.pointKinds', { checks, count: notes })
                 : points.length > 0
                   ? t('reviewLayout.overview.pointsFromSummary')
                   : t('reviewLayout.overview.noPoints')}
@@ -300,12 +311,13 @@ function CollapsibleCard({
 }
 
 /**
- * The review points: one row each, opening its layer (or file and line)
- * when the point knows where it is. Structured points (`ReviewPoint`, with
- * kind / layer / path / line) plug in as they are; until then they come
- * from the summary's "What to review" bullets, without a kind.
+ * The review points (`reviewPointsOf`: the summary's structured points, or
+ * the "What to review" bullets of an older one): one row each with its Check
+ * / Note pill (none for a kind-less bullet), the sentence (inline Markdown)
+ * and its anchors. A row opens the layer it names (the 1-based number in
+ * walkthrough order) or else its file at that line, when the PR has it.
  */
-export function ReviewPointsCard({ points }: { points: readonly ReviewPoint[] }): React.JSX.Element {
+function ReviewPointsCard({ points }: { points: readonly ReviewPointView[] }): React.JSX.Element {
   const { t } = useTranslation()
   const { files } = useReviewData()
   const { flatLayers } = useReviewAnalysis()
@@ -313,17 +325,19 @@ export function ReviewPointsCard({ points }: { points: readonly ReviewPoint[] })
   const jumpToLine = useAppStore((s) => s.jumpToLine)
   const openFile = useAppStore((s) => s.openFile)
 
-  function target(point: ReviewPoint): (() => void) | null {
-    const layer = point.layer
-    if (layer) {
-      const entry = flatLayers.find((item) => item.ref.cohort === layer.cohort && item.ref.layer === layer.layer)
-      if (entry) {
-        const path = point.path ?? resolveLayerFiles(entry.layer, files).known[0]?.path ?? null
-        return () => openLayer(entry.ref, path)
-      }
-    }
+  function layerOf(point: ReviewPointView): FlatLayer | null {
+    return point.layer === undefined ? null : (flatLayers[point.layer - 1] ?? null)
+  }
+
+  function target(point: ReviewPointView): (() => void) | null {
+    const entry = layerOf(point)
     const path = point.path
-    if (path && files.some((file) => file.path === path)) {
+    const known = path !== undefined && files.some((file) => file.path === path)
+    if (entry) {
+      const filePath = known ? path : (resolveLayerFiles(entry.layer, files).known[0]?.path ?? null)
+      return () => openLayer(entry.ref, filePath ?? null)
+    }
+    if (known) {
       const line = point.line
       return line !== undefined ? () => jumpToLine(path, 'RIGHT', line) : () => openFile(path)
     }
@@ -343,22 +357,44 @@ export function ReviewPointsCard({ points }: { points: readonly ReviewPoint[] })
         <ol className="flex flex-col gap-1">
           {points.map((point, index) => {
             const open = target(point)
+            const entry = layerOf(point)
+            const where = point.path !== undefined ? point.path + (point.line !== undefined ? ':' + point.line : '') : null
             const body = (
               <>
-                <span className="mt-px w-4 shrink-0 text-right text-xs text-muted tabular-nums">{index + 1}</span>
-                <span className="min-w-0 flex-1 text-sm text-text">
-                  <Markdown content={point.text} images={false} />
-                </span>
+                <span className="mt-0.5 w-4 shrink-0 text-right text-xs text-muted tabular-nums">{index + 1}</span>
                 {point.kind && (
-                  <span className="shrink-0 text-[11px] text-muted">
-                    {t(`reviewLayout.overview.pointKind.${point.kind}`)}
-                  </span>
+                  <Badge
+                    size="sm"
+                    tone={point.kind === 'check' ? 'neutral' : 'outline'}
+                    icon={<Icon icon={point.kind === 'check' ? icons.review : icons.suggestion} size="xs" />}
+                    className="mt-0.5"
+                    data-testid="review-point-kind"
+                  >
+                    {t(`didactic.reviewPoints.${point.kind}`)}
+                  </Badge>
                 )}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="min-w-0 text-sm text-text">
+                    <Markdown content={point.text} images={false} />
+                  </span>
+                  {(entry || point.layer !== undefined || where) && (
+                    <span className="flex min-w-0 flex-wrap gap-x-2 text-[11px] text-muted">
+                      {point.layer !== undefined && (
+                        <span className="min-w-0 truncate" data-testid="review-point-layer">
+                          {entry
+                            ? t('reviewLayout.overview.pointLayer', { index: point.layer, title: entry.layer.title })
+                            : t('didactic.reviewPoints.layer', { layer: point.layer })}
+                        </span>
+                      )}
+                      {where && <span className="min-w-0 truncate font-mono">{where}</span>}
+                    </span>
+                  )}
+                </span>
                 {open && <Icon icon={icons.next} size="sm" className="mt-0.5 shrink-0 text-muted" />}
               </>
             )
             return (
-              <li key={index} data-testid="review-point">
+              <li key={index} data-testid="review-point" data-kind={point.kind ?? 'unknown'}>
                 {open ? (
                   <button
                     type="button"

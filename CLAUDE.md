@@ -46,7 +46,8 @@ unified patches built in main.
   `docs/plan-notifications.md`). Composition root: `default-scm.ts`. `viewer` (author / required / optional reviewer + own vote) is
   matched by identity in main, never by display login in the renderer.
 - **Title bar** (`components/layout/TitleBar.tsx`): OS-controls band, Home, then where you are
-  (`TitleBarLocation`: owl + repo or feature › #n Title), the Cmd/Ctrl+K `CommandPalette` (PRs
+  (`TitleBarLocation`: owl, or in review repo/feature › #n only, "#n" opening the palette; the
+  review header carries title + state), the Cmd/Ctrl+K `CommandPalette` (PRs
   from the dashboard cache, files of the PR under review, commands; filter in
   `lib/command-palette.ts`), `AiStatusChip` (model + that PR's analysis state), `AccountsMenu`
   (signed-in providers; ones needing the user stay inline as chips) and Settings. No sidebar
@@ -61,11 +62,14 @@ unified patches built in main.
   PR is under review the docked column sits as its rail (`sidebarFolded`); unfolding it there
   lasts the session (`reviewSidebarExpanded`), so e2e opening a 2nd PR uses `openPrFromList`.
 - **Review layout** (`components/review/`, CodeRabbit-style): `ReviewPane` = a one-line
-  `ReviewHeader` (state, title, "repo #n · N files · stack chip" → stack map + "Change target
+  `ReviewHeader` (state, title, "N files · stack chip" → stack map + "Change target
   branch…" panel, approvals, ONE `SubmitReviewMenu`), then `ReviewNavigator` (Layers | Files;
   Layers = Overview, analysis section views, Conversation, the walkthrough layers + verdicts),
   `ReviewCenter` (ONE `reviewView`: overview | conversation | layer | file | a section) and
-  `ContextPanel` (Activity / This layer | Ask AI; hideable, resizable). On `md`/`sm` the
+  `ContextPanel` (Activity / This layer | Ask AI; hideable, resizable; on the diagram views
+  its Selected card shows the picked part, its state pill and "Open layer n"). The Overview's
+  review points card and "N to check · N notes" stat read `reviewPointsOf`; a point's layer
+  number is `flatLayers[n - 1]`. On `md`/`sm` the
   navigator and the context panel are drawers (`reviewColumnsAreDrawers`). The PR's threads,
   files (`useReviewData`) and ONE analysis (`useReviewAnalysis`) are fetched once per PR and
   shared by context. J/K (layers) and 1/2/3 (verdicts) live in `use-review-keys.ts`.
@@ -134,7 +138,12 @@ commit** and the model explores it with **read-only tools**. Jails: OpenCode
   (the kit draws translated tags), `data-when="before|after"` and `data-part` / `data-layer`.
   `HtmlDiagram`'s `view` flips `data-view` on the frame root and `onSelectNode` listens on the
   same-origin `contentDocument` (validated in `lib/diagram-interaction.ts`): both without
-  `allow-scripts`. `DiagramChangeViews` is today's minimal switch + selection line.
+  `allow-scripts`. The review's section views (`review/SectionView.tsx` `DiagramStage`) put
+  `DiagramViewSwitch` in the stage header and send picks to `selectDiagramNode` (store,
+  `data-layer` → `LayerRef`; cleared when the center changes view); the detached window uses
+  `DiagramChangeViews` (switch + "Selected:" line). With parts the zoom/pan frame keeps its
+  pointer events: `DiagramZoomPan` pans from the frame's document past 4 px and swallows that
+  click (e2e drags: gotcha 15).
 - **Review points**: `@@@POINT kind=check|note layer=<n> at="path:line"` + one sentence →
   `summary.points` (validated in `shared/review-points.ts`); read them with `reviewPointsOf`,
   which falls back to an older summary's "What to review" bullets.
@@ -265,6 +274,7 @@ author's Spanish logs, not maintained)
 12. Electron-hosted terminals (VS Code, T3 Code) export `ELECTRON_RUN_AS_NODE=1`, which makes Electron run as plain Node and die on `import … from 'electron'`: `unset` it before `npm run dev` (the e2e fixture strips it).
 13. Resize windows in tests with `setViewport` in `e2e/fixtures.ts` (CDP `Emulation.setDeviceMetricsOverride`), not `page.setViewportSize()`.
 14. The main window is frameless (`main/windows/title-bar.ts`): `TitleBar.tsx` is `app-drag`, and the OS controls' band comes from `env(titlebar-area-*)` (macOS traffic lights, Windows/Linux overlay recolored with the theme). Anything clickable or a popover opened from the bar needs `no-drag` (`button`/`a`/`input` get it from `styles.css`; containers take `data-no-drag`), or clicks move the window instead.
+15. E2E: `page.mouse.move` with a button held over a diagram frame hangs until the test times out (Playwright looks for a native drag by running a script in every frame; the script-less frame never answers). Drag with raw CDP `Input.dispatchMouseEvent` (`cdpDrag` in `diagram-states.spec.ts`); plain clicks and `press` are fine.
 
 ## Commands
 

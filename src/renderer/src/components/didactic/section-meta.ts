@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { icons, type IconGlyph } from '../ui/icons'
 import { splitEndpointHeading } from '../../lib/endpoint-heading'
+import { reviewPointsOf, summaryWithoutReviewList } from '../../../../shared/review-points'
 import type { DidacticDiagram, DidacticSection } from '../../../../shared/types'
 import type { DraftDidacticSection } from '../../../../shared/events'
 
@@ -30,11 +31,12 @@ export interface SectionMeta {
  * its route, the first heading of its markdown, which then leaves the body;
  * without a heading it falls back to "Endpoint".
  */
-export function sectionMeta(
-  section: { kind: DidacticSection['kind']; markdown: string },
-  t: TFunction,
-): SectionMeta {
+export function sectionMeta(section: AnySection, t: TFunction): SectionMeta {
   const fallback = t(`didactic.sections.${section.kind}`)
+  if (section.kind === 'summary' && reviewPointsOf([section]).length > 0) {
+    // The points are listed under the Markdown: its "What to review" list would say it twice.
+    return { title: fallback, monoTitle: false, markdown: summaryWithoutReviewList(section.markdown) }
+  }
   if (section.kind === 'endpoint') {
     const { title, body } = splitEndpointHeading(section.markdown)
     if (title) return { title, monoTitle: true, markdown: body }
