@@ -50,6 +50,31 @@ async function addLine(window: Page, line: number, note: string): Promise<void> 
   await expect(window.getByTestId('line-chat-input')).toHaveCount(0)
 }
 
+/** Queues `requestAnimationFrame` callbacks until `releaseAnimationFrames`. */
+async function holdAnimationFrames(window: Page): Promise<void> {
+  await window.evaluate(() => {
+    const held: FrameRequestCallback[] = []
+    const original = window.requestAnimationFrame.bind(window)
+    const w = window as typeof window & { __releaseFrames?: () => void }
+    window.requestAnimationFrame = (callback) => {
+      held.push(callback)
+      return 0
+    }
+    w.__releaseFrames = () => {
+      window.requestAnimationFrame = original
+      for (const callback of held.splice(0)) original(callback)
+    }
+  })
+}
+
+async function releaseAnimationFrames(window: Page): Promise<void> {
+  await window.evaluate(() => {
+    ;(window as typeof window & { __releaseFrames?: () => void }).__releaseFrames?.()
+  })
+  // Let the released callbacks run.
+  await window.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))))
+}
+
 async function ask(window: Page, text: string): Promise<void> {
   await question(window).fill(text)
   await question(window).press('Enter')
@@ -231,6 +256,10 @@ test('several conversations: new, switch back, delete', async ({ window }, testI
   await trash.click()
   await expect(confirm).toBeFocused()
   await attachScreenshot(window, testInfo, 'chat-delete-confirm')
+  // Hold animation frames until after the next key (a busy machine, an occluded window):
+  // the focus that follows a delete must not wait for a frame, or it lands after the
+  // user's next keys and steals them.
+  await holdAnimationFrames(window)
   await confirm.click()
   // The panel goes back to a new conversation; focus lands on the row that took its place.
   await expect(conversations(window)).toHaveCount(1)
@@ -240,6 +269,10 @@ test('several conversations: new, switch back, delete', async ({ window }, testI
 
   // Deleting the last one closes the list and focus goes back to the toggle.
   await window.keyboard.press('ArrowRight')
+  await releaseAnimationFrames(window)
+  await expect(
+    conversations(window).first().getByRole('menuitem', { name: /^Delete conversation/ }),
+  ).toBeFocused()
   await window.keyboard.press('Enter')
   await window.keyboard.press('Enter')
   await expect(list).toHaveCount(0)

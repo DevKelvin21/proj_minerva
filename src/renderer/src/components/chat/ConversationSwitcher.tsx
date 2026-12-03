@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '../ui/Icon'
 import { icons } from '../ui/icons'
@@ -65,6 +65,10 @@ export function ConversationSwitcher({
   const barRef = useRef<HTMLDivElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  /** The conversation being deleted and its row index, until its row is gone. */
+  const pendingDelete = useRef<{ id: string; index: number } | null>(null)
+  /** Set when a delete emptied the list and closed it, until it opens again. */
+  const closing = useRef(false)
   const items = useChatStore((s) => s.lists[prKey]?.items ?? null)
   const loading = useChatStore((s) => s.lists[prKey]?.loading ?? false)
   const error = useChatStore((s) => s.lists[prKey]?.error ?? null)
@@ -89,6 +93,7 @@ export function ConversationSwitcher({
       right: bounds.right - LIST_INSET,
     }
     const placement = placeMenu(rect, { width: window.innerWidth, height: window.innerHeight }, 2)
+    closing.current = false
     setOpen({
       placement: {
         ...placement,
@@ -111,7 +116,7 @@ export function ConversationSwitcher({
 
   // Focus moves in once the list is in the DOM, and onto the rows once they load.
   useEffect(() => {
-    if (!from) return
+    if (!from || closing.current) return
     const list = listRef.current
     if (!list || list.querySelector(`${ITEM_SELECTOR}:focus`)) return
     const rows = Array.from(list.querySelectorAll<HTMLElement>(ROW_SELECTOR))
@@ -128,6 +133,26 @@ export function ConversationSwitcher({
     if (list.contains(document.activeElement)) return
     ;(list.querySelector<HTMLElement>('button') ?? list).focus()
   }, [from, hasRows, activeId])
+
+  // After a delete, focus goes to the row that took its place in the same commit that
+  // drops the deleted row: not a frame later, when the user's next keys may already
+  // have moved focus (it used to land after an ArrowRight and steal the Enter).
+  useLayoutEffect(() => {
+    const pending = pendingDelete.current
+    if (!pending || items?.some((c) => c.id === pending.id)) return
+    pendingDelete.current = null
+    const list = listRef.current
+    if (!list) {
+      if (document.activeElement === document.body) toggleRef.current?.focus()
+      return
+    }
+    const next = focusIndexAfterDelete(pending.index, list.querySelectorAll(ROW_SELECTOR).length)
+    if (next === null) {
+      // The focus effect above still runs for this commit: keep it off the closing list.
+      closing.current = true
+      close(true)
+    } else focusRow(next)
+  }, [items])
 
   // A click outside, a resize or leaving the window close it.
   useEffect(() => {
@@ -188,21 +213,13 @@ export function ConversationSwitcher({
   }
 
   function deleteConversation(id: string, index: number): void {
+    pendingDelete.current = { id, index }
     void remove(prKey, id).finally(() => {
-      // After React has painted the shorter list.
-      requestAnimationFrame(() => {
-        const list = listRef.current
-        if (!list) {
-          if (document.activeElement === document.body) toggleRef.current?.focus()
-          return
-        }
-        const rows = Array.from(list.querySelectorAll<HTMLElement>(ROW_SELECTOR))
-        // Still listed: the delete failed (the error shows under the transcript); focus stays.
-        if (rows.some((row) => row.dataset.convRow === id)) return
-        const next = focusIndexAfterDelete(index, rows.length)
-        if (next === null) close(true)
-        else focusRow(next)
-      })
+      // Still listed: the delete failed (the error shows under the transcript); focus stays.
+      const items = useChatStore.getState().lists[prKey]?.items ?? []
+      if (pendingDelete.current?.id === id && items.some((c) => c.id === id)) {
+        pendingDelete.current = null
+      }
     })
   }
 
